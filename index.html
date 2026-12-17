@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111827"><meta name="description" content="WOWKAT — everyday shopping made simple">
+<title>WOWKAT | Online Shopping</title><link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="#">WOW<span>KAT</span></a><form id="searchForm" class="search"><input id="searchInput" placeholder="Search products, brands and more" aria-label="Search products"><button>Search</button></form><button id="accountBtn" class="header-action">Account</button><button id="cartBtn" class="header-action cart-button">Cart <b id="cartCount">0</b></button></header>
+<nav class="categories" id="categories" aria-label="Product categories"></nav>
+<main><section class="hero"><div><p class="eyebrow">THE EVERYDAY EDIT</p><h1>Good finds.<br>Better prices.</h1><p>Discover something you will love, every day.</p><a href="#products" class="hero-link">Explore products →</a></div><div class="hero-art" aria-hidden="true">W</div></section>
+<div class="section-heading"><div><p class="eyebrow">CURATED FOR YOU</p><h2 id="sectionTitle">Popular products</h2></div><span id="resultCount"></span></div>
+<section id="products" class="product-grid" aria-live="polite"></section>
+<section class="trust-row"><div><b>Secure shopping</b><span>Your data stays protected</span></div><div><b>Easy ordering</b><span>Simple checkout experience</span></div><div><b>Customer support</b><span>We are here to help</span></div></section>
+</main><footer><a class="brand" href="#">WOW<span>KAT</span></a><p>Shopping made simple.</p><small>© <span id="year"></span> WOWKAT. All rights reserved.</small></footer>
+<div id="overlay" class="overlay hidden"><section class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle"><div class="drawer-head"><h2 id="drawerTitle">Your cart</h2><button id="closeDrawer" aria-label="Close">✕</button></div><div id="drawerContent"></div></section></div>
+<div id="toast" class="toast" role="status"></div><script src="app.js"></script>
+</body></html>
