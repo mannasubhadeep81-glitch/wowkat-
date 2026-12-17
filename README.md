@@ -1,25 +1,38 @@
 # WOWKAT — Online Shopping
 
-A responsive mobile-first shopping storefront prototype.
+A responsive, mobile-first shopping storefront prototype.
 
-## Current features
+## Available now
 - Responsive storefront for mobile and desktop
-- Product catalogue with categories and search
-- Add-to-cart and quantity controls
-- Cart persistence in browser localStorage
+- Demo product catalogue with category filters and search
+- Add-to-cart, quantity controls and browser localStorage persistence
 - Indian Rupee price display
+- Graceful recovery from malformed or outdated cart data
+- Dependency-free local HTTP server
 
 ## Run locally
-Open `index.html` in a modern browser, or serve this folder using any static web server.
 
-## Important status
-This is the first frontend milestone. Product data is demo data. Cart contents are stored only in the current browser. Customer authentication, a production database, order processing, inventory, shipping, admin tools and payment collection are **not yet connected**. Checkout intentionally does not collect payment details.
+Requires Node.js 20 or newer.
 
-## Planned production milestones
-1. Connect Supabase: products, categories, profiles, carts and orders.
-2. Add secure authentication and role-based access.
-3. Add admin product and inventory management.
-4. Implement server-side order creation and verified payment integration (Razorpay/UPI).
-5. Add order tracking, policies, tests and deployment.
+```bash
+npm start
+```
 
-Never put Supabase service-role keys, payment secrets, or private credentials in frontend code. Use server-side functions and environment variables for secrets.
+Open http://127.0.0.1:4173 in a browser. No npm install is required.
+
+Run checks:
+
+```bash
+npm run check
+npm test
+```
+
+## Production status — not yet connected
+
+This is still a storefront prototype. Product data is demo data. Customer authentication, production database, seller/admin workflows, inventory, shipping, order processing and payment collection are not connected. Checkout intentionally does not collect payment details.
+
+The uploaded backend archive contains reusable core utilities and architecture documentation, but its handler modules are empty and payment/order internals contain unimplemented stubs. Its Firestore architecture is not wired into this storefront; the earlier Supabase plan is also not connected. Do not treat either database or payment system as live.
+
+## Security
+
+Never put database service-role keys, Firebase Admin credentials, Razorpay secrets or other private credentials in frontend code. Production payments must be verified server-side before an order is marked paid.
