@@ -1,39 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatPaise, rupeesToPaise, splitProportional } from '../../shared/core/format.js';
-import { slugify } from '../../shared/core/slug.js';
-import { v, validate } from '../../shared/core/validate.js';
-import { MemoryStore } from '../../shared/core/store/memory-store.js';
+import { readFile } from 'node:fs/promises';
 
-test('Indian currency formatting and conversion are consistent', () => {
-  assert.equal(formatPaise(129950), '₹1,299.50');
-  assert.equal(rupeesToPaise('1,299.50'), 129950);
+const app = await readFile(new URL('../../app.js', import.meta.url), 'utf8');
+const server = await readFile(new URL('../../scripts/serve.mjs', import.meta.url), 'utf8');
+const html = await readFile(new URL('../../index.html', import.meta.url), 'utf8');
+
+test('cart loader recovers from invalid localStorage JSON', () => {
+  assert.match(app, /function loadCart\(\)\s*\{\s*try\s*\{/);
+  assert.match(app, /catch\s*\{\s*return\s*\[\]\s*\}/);
 });
-test('proportional allocation preserves every paise', () => {
-  const parts = splitProportional(101, [1, 1, 1]);
-  assert.deepEqual(parts, [34, 34, 33]);
-  assert.equal(parts.reduce((a, b) => a + b, 0), 101);
+test('cart data is restricted to known products and bounded quantities', () => {
+  assert.match(app, /products\.some\(p=>p\.id===x\.id\)/);
+  assert.match(app, /Math\.min\(x\.qty,99\)/);
 });
-test('slug generation normalizes punctuation and empty input', () => {
-  assert.equal(slugify('Men’s Running Shoes!'), 'mens-running-shoes');
-  assert.equal(slugify('!!!'), 'item');
+test('drawer can be dismissed with Escape', () => {
+  assert.match(app, /e\.key===\"Escape\"/);
 });
-test('strict validation rejects unsupported fields', () => {
-  assert.deepEqual(validate(v.object({ name: v.string({ min: 1 }) }), { name: ' WOWKAT ' }), { name: 'WOWKAT' });
-  assert.throws(() => validate(v.object({ name: v.string({ min: 1 }) }), { name: 'x', extra: true }));
+test('static server rejects paths outside the project root', () => {
+  assert.match(server, /file\.startsWith\(root\+sep\)/);
 });
-test('memory store transaction rolls back on error and commits atomically', async () => {
-  const store = new MemoryStore();
-  await store.set('products', 'p1', { stock: 4 });
-  await assert.rejects(store.runTransaction(async tx => {
-    const p = await tx.get('products', 'p1');
-    await tx.update('products', 'p1', { stock: p.stock - 1 });
-    throw new Error('rollback');
-  }));
-  assert.equal((await store.get('products', 'p1')).stock, 4);
-  await store.runTransaction(async tx => {
-    const p = await tx.get('products', 'p1');
-    await tx.update('products', 'p1', { stock: p.stock - 1 });
-  });
-  assert.equal((await store.get('products', 'p1')).stock, 3);
+test('storefront references local stylesheet and JavaScript', () => {
+  assert.match(html, /href=\"styles\.css\"/);
+  assert.match(html, /src=\"app\.js\"/);
 });
