@@ -16,9 +16,10 @@ jobs:
           from pathlib import Path
           from zipfile import ZipFile
           import shutil
-          archive = Path("wowkat-github-actions-e2e.zip")
-          if not archive.is_file():
-              raise SystemExit("Upload wowkat-github-actions-e2e.zip to the repository root on branch stage4-import first.")
+          archives = sorted(Path(".").glob("wowkat-github-actions-e2e*.zip"))
+          if not archives:
+              raise SystemExit("Upload the wowkat-github-actions-e2e ZIP to the repository root on branch stage4-import first.")
+          archive = archives[0]
           temp = Path("/tmp/wowkat-stage4")
           temp.mkdir(parents=True, exist_ok=True)
           with ZipFile(archive) as z:
