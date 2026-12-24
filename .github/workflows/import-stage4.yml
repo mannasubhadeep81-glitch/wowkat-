@@ -1,0 +1,38 @@
+name: Import WOWKAT Stage 4
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: stage4-import
+      - name: Extract and import Stage 4 archive
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import shutil
+          archive = Path("wowkat-github-actions-e2e.zip")
+          if not archive.is_file():
+              raise SystemExit("Upload wowkat-github-actions-e2e.zip to the repository root on branch stage4-import first.")
+          temp = Path("/tmp/wowkat-stage4")
+          temp.mkdir(parents=True, exist_ok=True)
+          with ZipFile(archive) as z:
+              z.extractall(temp)
+          source = temp / "wowkat"
+          if not source.is_dir() or not (source / "package.json").is_file():
+              raise SystemExit("Archive layout is not the expected wowkat/package.json structure.")
+          shutil.copytree(source, Path("."), dirs_exist_ok=True)
+          archive.unlink()
+          PY
+      - name: Commit imported project
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Import WOWKAT Stage 4 project" || echo "No changes to commit"
+          git push origin HEAD:stage4-import
