@@ -6,7 +6,11 @@ const products=[
 {id:5,name:"Insulated Water Bottle",category:"Home",price:399,emoji:"🧴",color:"#e2f0e8"},
 {id:6,name:"Desk Study Lamp",category:"Home",price:749,emoji:"💡",color:"#f5edda"},
 {id:7,name:"Skincare Essentials Set",category:"Beauty",price:899,emoji:"🧴",color:"#f4e4ed"},
-{id:8,name:"Portable Bluetooth Speaker",category:"Electronics",price:1299,emoji:"🔊",color:"#e9e5f3"}
+{id:8,name:"Portable Bluetooth Speaker",category:"Electronics",price:1299,emoji:"🔊",color:"#e9e5f3"},
+{id:9,name:"Men’s Casual Cotton Shirt",category:"Fashion",price:799,emoji:"👔",color:"#e5edf7"},
+{id:10,name:"Men’s Slim Fit Jeans",category:"Fashion",price:1199,emoji:"👖",color:"#e4eaf4"},
+{id:11,name:"Men’s Everyday T-Shirt",category:"Fashion",price:499,emoji:"👕",color:"#f3e9e7"},
+{id:12,name:"Men’s Chino Trousers",category:"Fashion",price:999,emoji:"👖",color:"#e8eee2"}
 ];
 const $=id=>document.getElementById(id),money=n=>"₹"+n.toLocaleString("en-IN");
 function loadCart(){
