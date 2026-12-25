@@ -1,3 +1,4 @@
+import { supabase } from "./supabase.js";
 const products=[
 {id:1,name:"Wireless Bluetooth Headphones",category:"Electronics",price:1499,emoji:"🎧",color:"#e8e9f8"},
 {id:2,name:"Smart Fitness Watch",category:"Electronics",price:2199,emoji:"⌚",color:"#e5eff0"},
@@ -31,7 +32,18 @@ document.querySelectorAll(".auth-tab").forEach(button=>button.addEventListener("
 $("accountBtn").onclick=showAuth;
 $("closeAuth").onclick=()=>$("authOverlay").classList.add("hidden");
 $("authOverlay").addEventListener("click",event=>{if(event.target===$("authOverlay"))$("authOverlay").classList.add("hidden")});
-$("loginForm").addEventListener("submit",event=>{event.preventDefault();$("loginError").textContent="Secure "+selectedRole+" authentication is not connected yet. Connect the backend before using real accounts.";});
+async function refreshAuthUI(){
+ const {data:{user}}=await supabase.auth.getUser();
+ $("authLogout").classList.toggle("hidden",!user);
+ $("authTabs").classList.toggle("hidden",!!user);
+ $("loginForm").classList.toggle("hidden",!!user);
+ $("authTitle").textContent=user?"Signed in: "+user.email:"Welcome to WOWKAT";
+ if(user){const {data:profile}=await supabase.from("profiles").select("role,seller_status").eq("id",user.id).maybeSingle();$("authMessage").classList.remove("hidden");$("authMessage").textContent=profile?.role==="seller"?"Seller account: "+(profile.seller_status||"pending")+" approval":"Customer account is active.";}else $("authMessage").classList.add("hidden");
+}
+$("loginForm").addEventListener("submit",async event=>{event.preventDefault();$("loginError").textContent="Signing in…";const {error}=await supabase.auth.signInWithPassword({email:$("loginEmail").value.trim(),password:$("loginPassword").value});$("loginError").textContent=error?error.message:"";if(!error){await refreshAuthUI();toast("Signed in successfully");}});
+$("signupBtn").onclick=async()=>{const email=$("loginEmail").value.trim(),password=$("loginPassword").value;if(!email||password.length<8){$("loginError").textContent="Enter email and password (minimum 8 characters).";return;}$("loginError").textContent="Creating account…";const {data,error}=await supabase.auth.signUp({email,password,options:{data:{role:selectedRole}}});$("loginError").textContent=error?error.message:(data.session?"Account created.":"Check email to confirm account.");if(data.session)await refreshAuthUI();};
+$("authLogout").onclick=async()=>{await supabase.auth.signOut();await refreshAuthUI();};
+supabase.auth.onAuthStateChange(()=>refreshAuthUI());refreshAuthUI();
 function toast(msg){$("toast").textContent=msg;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2200)}
 $("searchForm").addEventListener("submit",e=>{e.preventDefault();query=$("searchInput").value.trim().toLowerCase();renderProducts();$("products").scrollIntoView({behavior:"smooth"})});
 $("cartBtn").onclick=()=>openDrawer("Your cart");$("closeDrawer").onclick=()=>$("overlay").classList.add("hidden");$("overlay").onclick=e=>{if(e.target===$("overlay"))$("overlay").classList.add("hidden")};document.addEventListener("keydown",e=>{if(e.key==="Escape")$("overlay").classList.add("hidden")});$("year").textContent=new Date().getFullYear();renderCategories();renderProducts();save();
