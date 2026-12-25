@@ -1,0 +1,8 @@
+{
+  "appId": "com.wowkat.shop",
+  "appName": "WOWKAT",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
