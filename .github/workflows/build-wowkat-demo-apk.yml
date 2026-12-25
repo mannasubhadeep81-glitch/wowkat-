@@ -20,9 +20,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Extract Android project
         run: unzip -o android-demo/WOWKAT-Android-Project.zip -d android-demo
+      - name: Align Kotlin standard library versions
+        run: |
+          cat > "$GITHUB_WORKSPACE/kotlin-align.gradle" <<'EOF'
+          allprojects {
+              configurations.configureEach {
+                  resolutionStrategy.eachDependency { details ->
+                      if (details.requested.group == 'org.jetbrains.kotlin' &&
+                          (details.requested.name == 'kotlin-stdlib-jdk7' ||
+                           details.requested.name == 'kotlin-stdlib-jdk8')) {
+                          details.useVersion '1.8.22'
+                          details.because 'Align Kotlin stdlib JDK modules with kotlin-stdlib 1.8.22 to prevent duplicate classes'
+                      }
+                  }
+              }
+          }
+          EOF
       - name: Build debug APK
         working-directory: android-demo/wowkat-android
-        run: gradle assembleDebug
+        run: gradle --init-script "$GITHUB_WORKSPACE/kotlin-align.gradle" assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: WOWKAT-demo-debug-apk
