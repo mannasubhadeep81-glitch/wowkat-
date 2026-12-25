@@ -1,12 +1,20 @@
 {
   "name": "wowkat-storefront",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "engines": { "node": ">=20" },
   "scripts": {
     "start": "node scripts/serve.mjs",
-    "check": "node --check app.js && node --check scripts/serve.mjs",
-    "test": "node --test tests/core/*.test.mjs"
+    "check": "node --check app.js && node --check scripts/serve.mjs && node --check scripts/prepare-mobile.mjs",
+    "test": "node --test tests/core/*.test.mjs",
+    "build:mobile": "node scripts/prepare-mobile.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3"
   }
 }
