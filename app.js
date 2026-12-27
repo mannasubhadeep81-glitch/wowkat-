@@ -42,8 +42,18 @@ async function refreshAuthUI(){
  $("authTitle").textContent=user?"Signed in: "+user.email:"Welcome to WOWKAT";
  if(user){const {data:profile}=await client.from("profiles").select("role,seller_status").eq("id",user.id).maybeSingle();$("authMessage").classList.remove("hidden");$("authMessage").textContent=profile?.role==="seller"?"Seller account: "+(profile.seller_status||"pending")+" approval":"Customer account is active.";}else $("authMessage").classList.add("hidden");
 }
-$("loginForm").addEventListener("submit",async event=>{event.preventDefault();$("loginError").textContent="Signing in…";const client=await getSupabase();const {error}=await client.auth.signInWithPassword({email:$("loginEmail").value.trim(),password:$("loginPassword").value});$("loginError").textContent=error?error.message:"";if(!error){await refreshAuthUI();toast("Signed in successfully");}});
-$("signupBtn").onclick=async()=>{const email=$("loginEmail").value.trim(),password=$("loginPassword").value;if(!email||password.length<8){$("loginError").textContent="Enter email and password (minimum 8 characters).";return;}$("loginError").textContent="Creating account…";const client=await getSupabase();const {data,error}=await client.auth.signUp({email,password,options:{data:{role:selectedRole}}});$("loginError").textContent=error?error.message:(data.session?"Account created.":"Check email to confirm account.");if(data.session)await refreshAuthUI();};
+$("loginForm").addEventListener("submit",async event=>{
+ event.preventDefault();$("loginError").textContent="Signing in…";
+ try{const client=await getSupabase();const {error}=await client.auth.signInWithPassword({email:$("loginEmail").value.trim(),password:$("loginPassword").value});if(error)throw error;await refreshAuthUI();toast("Signed in successfully");}
+ catch(error){$("loginError").textContent=error?.message||"Sign in is temporarily unavailable. Check your connection and try again.";}
+});
+$("signupBtn").onclick=async()=>{
+ const email=$("loginEmail").value.trim(),password=$("loginPassword").value;
+ if(!email||password.length<8){$("loginError").textContent="Enter email and password (minimum 8 characters).";return;}
+ $("loginError").textContent="Creating account…";
+ try{const client=await getSupabase();const {data,error}=await client.auth.signUp({email,password,options:{data:{role:selectedRole}}});if(error)throw error;$("loginError").textContent=data.session?"Account created.":"Check email to confirm account.";if(data.session)await refreshAuthUI();}
+ catch(error){$("loginError").textContent=error?.message||"Account creation is temporarily unavailable. Try again later.";}
+};
 $("authLogout").onclick=async()=>{try{const client=await getSupabase();await client.auth.signOut();await refreshAuthUI();}catch(error){$("authMessage").textContent="Account service unavailable. Please try again when connected.";$("authMessage").classList.remove("hidden");}};
 (async()=>{try{const client=await getSupabase();client.auth.onAuthStateChange(()=>refreshAuthUI());await refreshAuthUI();}catch(error){$("authMessage").textContent="Account service unavailable. Shopping demo is still available.";$("authMessage").classList.remove("hidden");}})();
 function toast(msg){$("toast").textContent=msg;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2200)}
