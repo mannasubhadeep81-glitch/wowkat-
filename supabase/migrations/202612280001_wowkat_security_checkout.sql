@@ -8,7 +8,7 @@ set search_path = ''
 as $$
 begin
   insert into public.profiles (id, full_name, role, seller_status)
-  values (new.id, coalesce(new.raw_user_meta_data ->> 'full_name', ''), 'customer', 'not_applicable')
+  values (new.id, coalesce(new.raw_user_meta_data ->> 'full_name', ''), case when new.raw_user_meta_data ->> 'role' = 'seller' then 'seller' else 'customer' end, case when new.raw_user_meta_data ->> 'role' = 'seller' then 'pending' else 'not_applicable' end)
   on conflict (id) do nothing;
   return new;
 end;
