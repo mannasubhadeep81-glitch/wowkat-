@@ -25,7 +25,32 @@ function renderCategories(){const cats=["All",...new Set(products.map(p=>p.categ
 function renderProducts(){const shown=products.filter(p=>(activeCategory==="All"||p.category===activeCategory)&&(p.name+" "+p.category).toLowerCase().includes(query));$("sectionTitle").textContent=query?"Search results":activeCategory==="All"?"Popular products":activeCategory+" products";$("resultCount").textContent=shown.length+" products";$("products").innerHTML=shown.length?shown.map(p=>'<article class="product-card"><div class="product-art" style="background:'+p.color+'">'+p.emoji+'</div><div class="product-info"><span class="product-category">'+p.category+'</span><h3>'+p.name+'</h3><p class="price">'+money(p.price)+'</p><button class="add-button" data-add="'+p.id+'">Add to cart</button></div></article>').join(""):'<div class="empty-state">No products found. Try another search.</div>';$("products").querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>addToCart(Number(b.dataset.add)))}
 function addToCart(id){const product=products.find(p=>p.id===id);if(!product)return;const item=cart.find(x=>x.id===id);if(item){if(item.qty>=99){toast("Maximum quantity is 99");return;}item.qty++;}else cart.push({id,qty:1});save();toast("Added to your cart")}
 function updateQty(id,delta){const item=cart.find(x=>x.id===id);if(item){item.qty=Math.min(99,item.qty+delta);}cart=cart.filter(x=>x.qty>0);save();renderCart()}
-function renderCart(){const items=cart.map(x=>({...products.find(p=>p.id===x.id),qty:x.qty})).filter(p=>p.id);const total=items.reduce((s,p)=>s+p.price*p.qty,0);$("drawerContent").innerHTML=items.length?items.map(p=>'<div class="cart-item"><div class="cart-emoji">'+p.emoji+'</div><div class="cart-item-info"><b>'+p.name+'</b><p>'+money(p.price)+'</p><div class="qty"><button data-qty="'+p.id+'" data-delta="-1" aria-label="Decrease '+p.name+' quantity">−</button><span>'+p.qty+'</span><button data-qty="'+p.id+'" data-delta="1" aria-label="Increase '+p.name+' quantity">+</button></div></div></div>').join("")+'<div class="total"><span>Total</span><span>'+money(total)+'</span></div><button class="checkout" id="checkoutBtn">Continue to checkout</button><p class="eyebrow" style="margin-top:12px">DEMO STORE — PAYMENT NOT ENABLED</p>':'<div class="empty">Your cart is empty.<br><br>Add a product to get started.</div>';$("drawerContent").querySelectorAll("[data-qty]").forEach(b=>b.onclick=()=>updateQty(Number(b.dataset.qty),Number(b.dataset.delta)));const checkout=$("checkoutBtn");if(checkout)checkout.onclick=()=>toast("Checkout will be available after secure backend and payment setup.")}
+function renderCart(){
+ const items=cart.map(x=>({...products.find(p=>p.id===x.id),qty:x.qty})).filter(p=>p.id);
+ const total=items.reduce((s,p)=>s+p.price*p.qty,0);
+ $("drawerContent").innerHTML=items.length?items.map(p=>'<div class="cart-item"><div class="cart-emoji">'+p.emoji+'</div><div class="cart-item-info"><b>'+p.name+'</b><p>'+money(p.price)+'</p><div class="qty"><button data-qty="'+p.id+'" data-delta="-1" aria-label="Decrease '+p.name+' quantity">−</button><span>'+p.qty+'</span><button data-qty="'+p.id+'" data-delta="1" aria-label="Increase '+p.name+' quantity">+</button></div></div></div>').join("")+'<div class="total"><span>Demo subtotal</span><span>'+money(total)+'</span></div><button class="checkout" id="checkoutBtn">Continue to checkout</button><p class="eyebrow" style="margin-top:12px">SECURE CHECKOUT — PAYMENT NOT ENABLED</p>':'<div class="empty">Your cart is empty.<br><br>Add a product to get started.</div>';
+ $("drawerContent").querySelectorAll("[data-qty]").forEach(b=>b.onclick=()=>updateQty(Number(b.dataset.qty),Number(b.dataset.delta)));
+ const checkout=$("checkoutBtn");
+ if(checkout)checkout.onclick=showCheckoutForm;
+}
+async function showCheckoutForm(){
+ try{
+  const client=await getSupabase();
+  const {data:{user},error}=await client.auth.getUser();
+  if(error||!user){toast("Please sign in before checkout.");showAuth();return;}
+  const items=cart.map(x=>({product_id:String(x.id),quantity:x.qty}));
+  $("drawerContent").insertAdjacentHTML("beforeend",'<form id="checkoutForm" class="auth-form" style="margin-top:18px"><label for="shipName">Full name</label><input id="shipName" required minlength="2" autocomplete="name"><label for="shipPhone">Phone number</label><input id="shipPhone" required minlength="8" autocomplete="tel"><label for="shipAddress">Delivery address</label><textarea id="shipAddress" required minlength="8" rows="3" style="width:100%"></textarea><p id="checkoutError" class="auth-error" role="alert"></p><button class="checkout" type="submit">Place order (payment pending)</button></form>');
+  $("checkoutBtn").disabled=true;
+  $("checkoutForm").onsubmit=async event=>{
+   event.preventDefault();const submit=$("checkoutForm").querySelector("button[type=submit");submit.disabled=true;$("checkoutError").textContent="Placing order securely…";
+   try{
+    const {data:orderId,error:orderError}=await client.rpc("wowkat_checkout",{p_items:items,p_shipping_name:$("shipName").value.trim(),p_shipping_phone:$("shipPhone").value.trim(),p_shipping_address:$("shipAddress").value.trim()});
+    if(orderError)throw orderError;
+    cart=[];save();renderCart();$("drawerContent").innerHTML='<div class="empty"><b>Order placed.</b><br><br>Order reference: '+String(orderId)+'<br>Payment status: Pending. No payment was collected.</div>';
+   }catch(error){$("checkoutError").textContent=error?.message||"Checkout unavailable. Please try again.";submit.disabled=false;}
+  };
+ }catch(error){toast("Account service unavailable. Please try again later.");}
+}
 function openDrawer(title){$("drawerTitle").textContent=title;$("overlay").classList.remove("hidden");renderCart()}
 let selectedRole="customer";
 function showAuth(){ $("authOverlay").classList.remove("hidden"); $("loginError").textContent=""; }
