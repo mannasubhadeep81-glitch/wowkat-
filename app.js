@@ -39,10 +39,11 @@ async function showCheckoutForm(){
   const {data:{user},error}=await client.auth.getUser();
   if(error||!user){toast("Please sign in before checkout.");showAuth();return;}
   const items=cart.map(x=>({product_id:String(x.id),quantity:x.qty}));
+  if(items.some(item=>!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item.product_id))){toast("These are demo products. Live ordering will start after database products are connected.");return;}
   $("drawerContent").insertAdjacentHTML("beforeend",'<form id="checkoutForm" class="auth-form" style="margin-top:18px"><label for="shipName">Full name</label><input id="shipName" required minlength="2" autocomplete="name"><label for="shipPhone">Phone number</label><input id="shipPhone" required minlength="8" autocomplete="tel"><label for="shipAddress">Delivery address</label><textarea id="shipAddress" required minlength="8" rows="3" style="width:100%"></textarea><p id="checkoutError" class="auth-error" role="alert"></p><button class="checkout" type="submit">Place order (payment pending)</button></form>');
   $("checkoutBtn").disabled=true;
   $("checkoutForm").onsubmit=async event=>{
-   event.preventDefault();const submit=$("checkoutForm").querySelector("button[type=submit");submit.disabled=true;$("checkoutError").textContent="Placing order securely…";
+   event.preventDefault();const submit=$("checkoutForm").querySelector('button[type="submit"]');submit.disabled=true;$("checkoutError").textContent="Placing order securely…";
    try{
     const {data:orderId,error:orderError}=await client.rpc("wowkat_checkout",{p_items:items,p_shipping_name:$("shipName").value.trim(),p_shipping_phone:$("shipPhone").value.trim(),p_shipping_address:$("shipAddress").value.trim()});
     if(orderError)throw orderError;
