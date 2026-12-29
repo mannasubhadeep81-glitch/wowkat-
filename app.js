@@ -66,7 +66,7 @@ async function refreshAuthUI(){
  $("authTabs").classList.toggle("hidden",!!user);
  $("loginForm").classList.toggle("hidden",!!user);
  $("authTitle").textContent=user?"Signed in: "+user.email:"Welcome to WOWKAT";
- if(user){const {data:profile}=await client.from("profiles").select("role,seller_status").eq("id",user.id).maybeSingle();$("authMessage").classList.remove("hidden");$("authMessage").textContent=profile?.role==="seller"?"Seller account: "+(profile.seller_status||"pending")+" approval":"Customer account is active.";}else $("authMessage").classList.add("hidden");
+ if(user){const {data:application}=await client.from("seller_applications").select("status").eq("user_id",user.id).maybeSingle();$("authMessage").classList.remove("hidden");$("authMessage").textContent=application?"Seller application: "+application.status:"Customer account is active.";const sellerBtn=$("applySellerBtn");if(sellerBtn)sellerBtn.classList.toggle("hidden",!!application);}else $("authMessage").classList.add("hidden");
 }
 $("loginForm").addEventListener("submit",async event=>{
  event.preventDefault();$("loginError").textContent="Signing in…";
@@ -77,7 +77,7 @@ $("signupBtn").onclick=async()=>{
  const email=$("loginEmail").value.trim(),password=$("loginPassword").value;
  if(!email||password.length<8){$("loginError").textContent="Enter email and password (minimum 8 characters).";return;}
  $("loginError").textContent="Creating account…";
- try{const client=await getSupabase();const {data,error}=await client.auth.signUp({email,password,options:{data:{role:selectedRole}}});if(error)throw error;$("loginError").textContent=data.session?"Account created.":"Check email to confirm account.";if(data.session)await refreshAuthUI();}
+ try{const client=await getSupabase();const {data,error}=await client.auth.signUp({email,password,options:{data:{role:"customer"}}});if(error)throw error;$("loginError").textContent=data.session?"Account created.":"Check email to confirm account.";if(data.session){await refreshAuthUI();if(selectedRole==="seller")$("applySellerBtn")?.click();}}
  catch(error){$("loginError").textContent=error?.message||"Account creation is temporarily unavailable. Try again later.";}
 };
 $("authLogout").onclick=async()=>{try{const client=await getSupabase();await client.auth.signOut();await refreshAuthUI();}catch(error){$("authMessage").textContent="Account service unavailable. Please try again when connected.";$("authMessage").classList.remove("hidden");}};
@@ -87,7 +87,7 @@ $("searchForm").addEventListener("submit",e=>{e.preventDefault();query=$("search
 $("cartBtn").onclick=()=>openDrawer("Your cart");$("closeDrawer").onclick=()=>$("overlay").classList.add("hidden");$("overlay").onclick=e=>{if(e.target===$("overlay"))$("overlay").classList.add("hidden")};document.addEventListener("keydown",e=>{if(e.key==="Escape")$("overlay").classList.add("hidden")});$("year").textContent=new Date().getFullYear();renderCategories();renderProducts();save();
 (async()=>{try{
  const client=await getSupabase();
- const {data,error}=await client.from("products").select("id,name,description,category,price,stock,image_url").eq("is_active",true).order("created_at",{ascending:false}).limit(100);
+ const {data,error}=await client.from("products").select("id,name,description,category,price,stock,image_url").eq("status","active").order("created_at",{ascending:false}).limit(100);
  if(error)throw error;
  if(Array.isArray(data)&&data.length){
   const palette=["#e8e9f8","#e5eff0","#f5e9df","#e9e6df","#e2f0e8","#f5edda","#f4e4ed","#e9e5f3"];
@@ -97,3 +97,6 @@ $("cartBtn").onclick=()=>openDrawer("Your cart");$("closeDrawer").onclick=()=>$(
  }
 }catch(error){console.info("WOWKAT is showing demo catalogue until the live product database is available.");}})();
 console.info("WOWKAT storefront ready — database catalogue loads when available");
+
+const sellerBtn=$("applySellerBtn"),sellerForm=$("sellerApplicationForm");
+if(sellerBtn&&sellerForm){sellerBtn.onclick=()=>sellerForm.classList.toggle("hidden");sellerForm.addEventListener("submit",async event=>{event.preventDefault();const button=sellerForm.querySelector("button[type=submit]");button.disabled=true;const message=$("sellerApplyMessage");message.textContent="Submitting application…";try{const client=await getSupabase();const {data,error}=await client.rpc("wowkat_request_seller",{p_business_name:$("sellerBusiness").value.trim(),p_contact_phone:$("sellerPhone").value.trim(),p_address:$("sellerAddress").value.trim(),p_tax_id:$("sellerTax").value.trim()||null});if(error)throw error;message.textContent="Application submitted. Status: pending admin approval.";sellerForm.classList.add("hidden");sellerBtn.classList.add("hidden");$("authMessage").textContent="Seller application: pending";}catch(error){message.textContent=error?.message||"Could not submit application.";button.disabled=false;}});}
