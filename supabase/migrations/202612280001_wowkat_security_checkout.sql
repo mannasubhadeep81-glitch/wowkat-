@@ -94,6 +94,13 @@ begin
   if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
     raise exception 'Cart is empty';
   end if;
+  if exists (
+    select 1 from jsonb_array_elements(p_items) e
+    group by e.value ->> 'product_id'
+    having count(*) > 1
+  ) then
+    raise exception 'Duplicate products in cart are not allowed';
+  end if;
   if length(trim(coalesce(p_shipping_name,''))) < 2
      or length(trim(coalesce(p_shipping_phone,''))) < 8
      or length(trim(coalesce(p_shipping_address,''))) < 8 then
@@ -103,6 +110,38 @@ begin
   loop
     if not (v_item ? 'product_id' and v_item ? 'quantity') then
       raise exception 'Invalid cart item';
+    end if;
+    if coalesce(v_item ->> 'product_id','') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
+    if v_qty < 1 or v_qty > 99 then raise exception 'Invalid quantity'; end if;
+    select * into v_product from public.products
+      where id = (v_item ->> 'product_id')::uuid and is_active = true
+      for update;
+    if not found or v_product.stock < v_qty then
+      raise exception 'Product unavailable or insufficient stock';
+    end if;
+    v_total := v_total + v_product.price * v_qty;
+  end loop;
+  insert into public.orders(customer_id,total,shipping_name,shipping_phone,shipping_address)
+  values (v_uid,v_total,trim(p_shipping_name),trim(p_shipping_phone),trim(p_shipping_address))
+  returning id into v_order_id;
+  for v_item in select value from jsonb_array_elements(p_items)
+  loop
+    v_qty := (v_item ->> 'quantity')::integer;
+    select * into v_product from public.products
+      where id = (v_item ->> 'product_id')::uuid and is_active = true
+      for update;
+    update public.products set stock = stock - v_qty, updated_at = now()
+      where id = v_product.id;
+    insert into public.order_items(order_id,product_id,seller_id,product_name,unit_price,quantity)
+    values (v_order_id,v_product.id,v_product.seller_id,v_product.name,v_product.price,v_qty);
+  end loop;
+  return v_order_id;
+end;
+$$;
+revoke all on function public.wowkat_checkout(jsonb,text,text,text) from public, anon;
+grant execute on function public.wowkat_checkout(jsonb,text,text,text) to authenticated;
+ then
+      raise exception 'Invalid product id';
     end if;
     v_qty := (v_item ->> 'quantity')::integer;
     if v_qty < 1 or v_qty > 99 then raise exception 'Invalid quantity'; end if;
