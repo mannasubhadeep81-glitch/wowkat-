@@ -71,6 +71,39 @@ drop policy if exists "customer creates own orders" on public.orders;
 revoke insert, update, delete on public.orders from anon, authenticated;
 revoke insert, update, delete on public.order_items from anon, authenticated;
 
+-- Explicit Data API grants: table privileges are separate from RLS.
+grant select on table public.products to anon, authenticated;
+grant select on table public.orders, public.order_items to authenticated;
+grant select on table public.profiles to authenticated;
+
+-- Only a trusted server-assigned app_metadata admin claim can approve sellers.
+create or replace function public.wowkat_admin_review_seller(
+  p_seller_id uuid,
+  p_decision text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') <> 'admin' then
+    raise exception 'Admin permission required';
+  end if;
+  if p_decision not in ('approved','rejected') then
+    raise exception 'Decision must be approved or rejected';
+  end if;
+  update public.profiles
+     set seller_status = p_decision, updated_at = now()
+   where id = p_seller_id and role = 'seller' and seller_status = 'pending';
+  if not found then
+    raise exception 'No pending seller application found';
+  end if;
+end;
+$;
+revoke all on function public.wowkat_admin_review_seller(uuid,text) from public, anon;
+grant execute on function public.wowkat_admin_review_seller(uuid,text) to authenticated;
+
 create or replace function public.wowkat_checkout(
   p_items jsonb,
   p_shipping_name text,
