@@ -1,6 +1,6 @@
 let supabase;
 async function getSupabase(){if(!supabase){const module=await import("./supabase.js");supabase=module.supabase;}return supabase;}
-const products=[
+let products=[
 {id:1,name:"Wireless Bluetooth Headphones",category:"Electronics",price:1499,emoji:"🎧",color:"#e8e9f8"},
 {id:2,name:"Smart Fitness Watch",category:"Electronics",price:2199,emoji:"⌚",color:"#e5eff0"},
 {id:3,name:"Everyday Running Shoes",category:"Fashion",price:1799,emoji:"👟",color:"#f5e9df"},
@@ -15,21 +15,21 @@ function loadCart(){
   try{
     const raw=JSON.parse(localStorage.getItem("wowkat-cart")||"[]");
     if(!Array.isArray(raw)) return [];
-    return raw.filter(x=>x&&Number.isSafeInteger(x.id)&&products.some(p=>p.id===x.id)&&Number.isSafeInteger(x.qty)&&x.qty>0)
+    return raw.filter(x=>x&&typeof x.id==="string"&&products.some(p=>String(p.id)===x.id)&&Number.isSafeInteger(x.qty)&&x.qty>0)
       .map(x=>({id:x.id,qty:Math.min(x.qty,99)}));
   }catch{return [];}
 }
 let cart=loadCart(),activeCategory="All",query="";
 function save(){localStorage.setItem("wowkat-cart",JSON.stringify(cart));$("cartCount").textContent=cart.reduce((s,x)=>s+x.qty,0)}
 function renderCategories(){const cats=["All",...new Set(products.map(p=>p.category))];$("categories").innerHTML=cats.map(c=>'<button class="category '+(activeCategory===c?"active":"")+'" data-category="'+c+'">'+c+'</button>').join("");$("categories").querySelectorAll("button").forEach(b=>b.onclick=()=>{activeCategory=b.dataset.category;renderCategories();renderProducts()})}
-function renderProducts(){const shown=products.filter(p=>(activeCategory==="All"||p.category===activeCategory)&&(p.name+" "+p.category).toLowerCase().includes(query));$("sectionTitle").textContent=query?"Search results":activeCategory==="All"?"Popular products":activeCategory+" products";$("resultCount").textContent=shown.length+" products";$("products").innerHTML=shown.length?shown.map(p=>'<article class="product-card"><div class="product-art" style="background:'+p.color+'">'+p.emoji+'</div><div class="product-info"><span class="product-category">'+p.category+'</span><h3>'+p.name+'</h3><p class="price">'+money(p.price)+'</p><button class="add-button" data-add="'+p.id+'">Add to cart</button></div></article>').join(""):'<div class="empty-state">No products found. Try another search.</div>';$("products").querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>addToCart(Number(b.dataset.add)))}
-function addToCart(id){const product=products.find(p=>p.id===id);if(!product)return;const item=cart.find(x=>x.id===id);if(item){if(item.qty>=99){toast("Maximum quantity is 99");return;}item.qty++;}else cart.push({id,qty:1});save();toast("Added to your cart")}
-function updateQty(id,delta){const item=cart.find(x=>x.id===id);if(item){item.qty=Math.min(99,item.qty+delta);}cart=cart.filter(x=>x.qty>0);save();renderCart()}
+function renderProducts(){const shown=products.filter(p=>(activeCategory==="All"||p.category===activeCategory)&&(p.name+" "+p.category).toLowerCase().includes(query));$("sectionTitle").textContent=query?"Search results":activeCategory==="All"?"Popular products":activeCategory+" products";$("resultCount").textContent=shown.length+" products";$("products").innerHTML=shown.length?shown.map(p=>'<article class="product-card"><div class="product-art" style="background:'+p.color+'">'+p.emoji+'</div><div class="product-info"><span class="product-category">'+p.category+'</span><h3>'+p.name+'</h3><p class="price">'+money(p.price)+'</p><button class="add-button" data-add="'+p.id+'">Add to cart</button></div></article>').join(""):'<div class="empty-state">No products found. Try another search.</div>';$("products").querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>addToCart(b.dataset.add))}
+function addToCart(id){id=String(id);const product=products.find(p=>String(p.id)===id);if(!product)return;const item=cart.find(x=>x.id===id);if(item){if(item.qty>=99){toast("Maximum quantity is 99");return;}item.qty++;}else cart.push({id,qty:1});save();toast("Added to your cart")}
+function updateQty(id,delta){id=String(id);const item=cart.find(x=>x.id===id);if(item){item.qty=Math.min(99,item.qty+delta);}cart=cart.filter(x=>x.qty>0);save();renderCart()}
 function renderCart(){
  const items=cart.map(x=>({...products.find(p=>p.id===x.id),qty:x.qty})).filter(p=>p.id);
  const total=items.reduce((s,p)=>s+p.price*p.qty,0);
  $("drawerContent").innerHTML=items.length?items.map(p=>'<div class="cart-item"><div class="cart-emoji">'+p.emoji+'</div><div class="cart-item-info"><b>'+p.name+'</b><p>'+money(p.price)+'</p><div class="qty"><button data-qty="'+p.id+'" data-delta="-1" aria-label="Decrease '+p.name+' quantity">−</button><span>'+p.qty+'</span><button data-qty="'+p.id+'" data-delta="1" aria-label="Increase '+p.name+' quantity">+</button></div></div></div>').join("")+'<div class="total"><span>Demo subtotal</span><span>'+money(total)+'</span></div><button class="checkout" id="checkoutBtn">Continue to checkout</button><p class="eyebrow" style="margin-top:12px">SECURE CHECKOUT — PAYMENT NOT ENABLED</p>':'<div class="empty">Your cart is empty.<br><br>Add a product to get started.</div>';
- $("drawerContent").querySelectorAll("[data-qty]").forEach(b=>b.onclick=()=>updateQty(Number(b.dataset.qty),Number(b.dataset.delta)));
+ $("drawerContent").querySelectorAll("[data-qty]").forEach(b=>b.onclick=()=>updateQty(b.dataset.qty,Number(b.dataset.delta)));
  const checkout=$("checkoutBtn");
  if(checkout)checkout.onclick=showCheckoutForm;
 }
@@ -84,4 +84,16 @@ $("authLogout").onclick=async()=>{try{const client=await getSupabase();await cli
 (async()=>{try{const client=await getSupabase();client.auth.onAuthStateChange(()=>refreshAuthUI());await refreshAuthUI();}catch(error){$("authMessage").textContent="Account service unavailable. Shopping demo is still available.";$("authMessage").classList.remove("hidden");}})();
 function toast(msg){$("toast").textContent=msg;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2200)}
 $("searchForm").addEventListener("submit",e=>{e.preventDefault();query=$("searchInput").value.trim().toLowerCase();renderProducts();$("products").scrollIntoView({behavior:"smooth"})});
-$("cartBtn").onclick=()=>openDrawer("Your cart");$("closeDrawer").onclick=()=>$("overlay").classList.add("hidden");$("overlay").onclick=e=>{if(e.target===$("overlay"))$("overlay").classList.add("hidden")};document.addEventListener("keydown",e=>{if(e.key==="Escape")$("overlay").classList.add("hidden")});$("year").textContent=new Date().getFullYear();renderCategories();renderProducts();save();console.info("WOWKAT storefront ready — account service loads independently");
+$("cartBtn").onclick=()=>openDrawer("Your cart");$("closeDrawer").onclick=()=>$("overlay").classList.add("hidden");$("overlay").onclick=e=>{if(e.target===$("overlay"))$("overlay").classList.add("hidden")};document.addEventListener("keydown",e=>{if(e.key==="Escape")$("overlay").classList.add("hidden")});$("year").textContent=new Date().getFullYear();renderCategories();renderProducts();save();
+(async()=>{try{
+ const client=await getSupabase();
+ const {data,error}=await client.from("products").select("id,name,description,category,price,stock,image_url").eq("is_active",true).order("created_at",{ascending:false}).limit(100);
+ if(error)throw error;
+ if(Array.isArray(data)&&data.length){
+  const palette=["#e8e9f8","#e5eff0","#f5e9df","#e9e6df","#e2f0e8","#f5edda","#f4e4ed","#e9e5f3"];
+  const icons={Electronics:"🎧",Fashion:"👟",Home:"🏠",Beauty:"🧴",General:"🛍️"};
+  products=data.map((p,i)=>({id:p.id,name:p.name,description:p.description||"",category:p.category||"General",price:Number(p.price),stock:Number(p.stock),image_url:p.image_url||"",emoji:icons[p.category]||"🛍️",color:palette[i%palette.length]}));
+  cart=loadCart();save();renderCategories();renderProducts();
+ }
+}catch(error){console.info("WOWKAT is showing demo catalogue until the live product database is available.");}})();
+console.info("WOWKAT storefront ready — database catalogue loads when available");
