@@ -26,7 +26,7 @@ function renderProducts(){const shown=products.filter(p=>(activeCategory==="All"
 function addToCart(id){id=String(id);const product=products.find(p=>String(p.id)===id);if(!product)return;const item=cart.find(x=>x.id===id);if(item){if(item.qty>=99){toast("Maximum quantity is 99");return;}item.qty++;}else cart.push({id,qty:1});save();toast("Added to your cart")}
 function updateQty(id,delta){id=String(id);const item=cart.find(x=>x.id===id);if(item){item.qty=Math.min(99,item.qty+delta);}cart=cart.filter(x=>x.qty>0);save();renderCart()}
 function renderCart(){
- const items=cart.map(x=>({...products.find(p=>p.id===x.id),qty:x.qty})).filter(p=>p.id);
+ const items=cart.map(x=>({...products.find(p=>String(p.id)===String(x.id)),qty:x.qty})).filter(p=>p.id);
  const total=items.reduce((s,p)=>s+p.price*p.qty,0);
  $("drawerContent").innerHTML=items.length?items.map(p=>'<div class="cart-item"><div class="cart-emoji">'+p.emoji+'</div><div class="cart-item-info"><b>'+p.name+'</b><p>'+money(p.price)+'</p><div class="qty"><button data-qty="'+p.id+'" data-delta="-1" aria-label="Decrease '+p.name+' quantity">−</button><span>'+p.qty+'</span><button data-qty="'+p.id+'" data-delta="1" aria-label="Increase '+p.name+' quantity">+</button></div></div></div>').join("")+'<div class="total"><span>Demo subtotal</span><span>'+money(total)+'</span></div><button class="checkout" id="checkoutBtn">Continue to checkout</button><p class="eyebrow" style="margin-top:12px">SECURE CHECKOUT — PAYMENT NOT ENABLED</p>':'<div class="empty">Your cart is empty.<br><br>Add a product to get started.</div>';
  $("drawerContent").querySelectorAll("[data-qty]").forEach(b=>b.onclick=()=>updateQty(b.dataset.qty,Number(b.dataset.delta)));
