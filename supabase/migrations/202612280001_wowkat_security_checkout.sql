@@ -91,8 +91,14 @@ declare
   v_total numeric(12,2) := 0;
 begin
   if v_uid is null then raise exception 'Authentication required'; end if;
-  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
+  if p_items is null or jsonb_typeof(p_items) is distinct from 'array' then
+    raise exception 'Cart must be a list of products';
+  end if;
+  if jsonb_array_length(p_items) = 0 then
     raise exception 'Cart is empty';
+  end if;
+  if jsonb_array_length(p_items) > 50 then
+    raise exception 'Cart contains too many different products';
   end if;
   if exists (
     select 1 from jsonb_array_elements(p_items) e
