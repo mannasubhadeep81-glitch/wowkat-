@@ -8,7 +8,7 @@ const html = await readFile(new URL('../../index.html', import.meta.url), 'utf8'
 
 test('cart loader recovers from invalid localStorage JSON', () => {
   assert.match(app, /function loadCart\(\)\s*\{\s*try\s*\{/);
-  assert.match(app, /catch\s*\{\s*return\s*\[\]\s*\}/);
+  assert.match(app, /catch\s*\{\s*return\s*\[\]\s*;?\s*\}/);
 });
 test('cart data is restricted to known products and bounded quantities', () => {
   assert.match(app, /products\.some\(p=>String\(p\.id\)===x\.id\)/);
