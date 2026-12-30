@@ -113,7 +113,7 @@ async function loadDashboard(){
  if(!isAdmin&&!sellerApproved)return;
  root.classList.remove("hidden");$("dashboardTitle").textContent=isAdmin?"Admin dashboard":"Seller dashboard";
  $("sellerPanel").classList.toggle("hidden",!sellerApproved||isAdmin);$("adminPanel").classList.toggle("hidden",!isAdmin);
- if(sellerApproved&&!isAdmin){await loadSellerProducts(client,user.id);await loadSellerOperations(client,user.id);}if(isAdmin)await loadAdminQueues(client);
+ if(sellerApproved&&!isAdmin){await loadSellerProducts(client,user.id);await loadSellerOperations(client,user.id);}if(isAdmin){await loadAdminQueues(client);await loadAdminOperations(client);}
 }
 async function loadSellerProducts(client,userId){
  const {data,error}=await client.from("products").select("id,name,price,stock,status,created_at").eq("seller_id",userId).order("created_at",{ascending:false});
@@ -157,3 +157,17 @@ $("withdrawForm")?.addEventListener("submit",async event=>{
  event.preventDefault();const button=$("withdrawForm").querySelector('button[type="submit"]');button.disabled=true;$("withdrawMessage").textContent="Submitting withdrawal request…";
  try{const client=await getSupabase();const {data:{user}}=await client.auth.getUser();if(!user)throw new Error("Please sign in again.");const details=$("withdrawDetails").value.trim();const {error}=await client.rpc("wowkat_request_withdrawal",{p_amount:Number($("withdrawAmount").value),p_method:$("withdrawMethod").value,p_details:{details}});if(error)throw error;$("withdrawForm").reset();$("withdrawMessage").textContent="Withdrawal request submitted for admin review.";await loadSellerOperations(client,user.id);}catch(e){$("withdrawMessage").textContent=e.message||"Withdrawal request failed.";}finally{button.disabled=false;}
 });
+
+async function loadAdminOperations(client){
+ const [orders,returns,withdrawals]=await Promise.all([
+  client.from("orders").select("id,status,payment_status,total,shipping_name,shipping_phone,created_at").order("created_at",{ascending:false}).limit(60),
+  client.from("returns").select("id,order_id,reason,status,created_at").eq("status","pending").order("created_at",{ascending:true}),
+  client.from("withdrawal_requests").select("id,seller_id,amount,payout_method,payout_details,status,created_at").eq("status","pending").order("created_at",{ascending:true})
+ ]);
+ const ob=$("adminOrders"),rb=$("adminReturns"),wb=$("adminWithdrawals");
+ if(ob)ob.innerHTML=orders.error?'<p class="dash-error">'+safeText(orders.error.message)+'</p>':(orders.data||[]).length?orders.data.map(o=>'<article class="dash-item"><div><b>Order '+safeText(o.id.slice(0,8))+' · '+safeText(o.status)+'</b><small>'+safeText(o.shipping_name)+' · '+safeText(o.shipping_phone)+'<br>Payment '+safeText(o.payment_status)+' · ₹'+Number(o.total).toLocaleString("en-IN")+'</small></div></article>').join(""):'<p class="dash-muted">No orders yet.</p>';
+ if(rb)rb.innerHTML=returns.error?'<p class="dash-error">'+safeText(returns.error.message)+'</p>':(returns.data||[]).length?returns.data.map(r=>'<article class="dash-item"><div><b>Return '+safeText(r.id.slice(0,8))+'</b><small>Order '+safeText(r.order_id.slice(0,8))+' · '+safeText(r.reason)+'</small></div><div class="dash-actions"><button data-return-review="'+r.id+'" data-decision="approved">Approve</button><button data-return-review="'+r.id+'" data-decision="rejected">Reject</button></div></article>').join(""):'<p class="dash-muted">No pending returns.</p>';
+ if(wb)wb.innerHTML=withdrawals.error?'<p class="dash-error">'+safeText(withdrawals.error.message)+'</p>':(withdrawals.data||[]).length?withdrawals.data.map(w=>'<article class="dash-item"><div><b>₹'+Number(w.amount).toLocaleString("en-IN")+' · '+safeText(w.payout_method)+'</b><small>Seller '+safeText(w.seller_id.slice(0,8))+' · '+safeText(w.payout_details?.details||"")+'</small></div><div class="dash-actions"><button data-withdraw-review="'+w.id+'" data-decision="paid">Mark paid</button><button data-withdraw-review="'+w.id+'" data-decision="rejected">Reject</button></div></article>').join(""):'<p class="dash-muted">No pending withdrawals.</p>';
+ rb?.querySelectorAll("[data-return-review]").forEach(btn=>btn.onclick=async()=>{btn.disabled=true;try{const {error}=await client.rpc("wowkat_admin_review_return",{p_return_id:btn.dataset.returnReview,p_decision:btn.dataset.decision});if(error)throw error;toast("Return "+btn.dataset.decision);await loadAdminOperations(client);}catch(e){toast(e.message||"Review failed");btn.disabled=false;}});
+ wb?.querySelectorAll("[data-withdraw-review]").forEach(btn=>btn.onclick=async()=>{if(btn.dataset.decision==="paid"&&!confirm("Confirm that this payout has actually been sent?"))return;btn.disabled=true;try{const {error}=await client.rpc("wowkat_admin_review_withdrawal",{p_withdrawal_id:btn.dataset.withdrawReview,p_decision:btn.dataset.decision});if(error)throw error;toast("Withdrawal "+btn.dataset.decision);await loadAdminOperations(client);}catch(e){toast(e.message||"Review failed");btn.disabled=false;}});
+}
