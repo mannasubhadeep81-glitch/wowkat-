@@ -54,7 +54,7 @@ async function showCheckoutForm(){
 }
 function openDrawer(title){$("drawerTitle").textContent=title;$("overlay").classList.remove("hidden");renderCart()}
 let selectedRole="customer";
-function showAuth(){ $("authOverlay").classList.remove("hidden"); $("loginError").textContent=""; }
+function showAuth(role="customer"){ selectedRole=role; document.querySelectorAll(".auth-tab").forEach(tab=>tab.classList.toggle("active",tab.dataset.role===role)); $("authTitle").textContent=role==="seller"?"Seller Login":"Customer Login"; $("authOverlay").classList.remove("hidden"); $("loginError").textContent=""; }
 document.querySelectorAll(".auth-tab").forEach(button=>button.addEventListener("click",()=>{selectedRole=button.dataset.role;document.querySelectorAll(".auth-tab").forEach(tab=>tab.classList.toggle("active",tab===button));$("authTitle").textContent=selectedRole==="seller"?"Seller Login":"Customer Login";$("loginError").textContent="";}));
 $("accountBtn").onclick=showAuth;
 $("closeAuth").onclick=()=>$("authOverlay").classList.add("hidden");
@@ -71,7 +71,7 @@ async function refreshAuthUI(){
 }
 $("loginForm").addEventListener("submit",async event=>{
  event.preventDefault();$("loginError").textContent="Signing in…";
- try{const client=await getSupabase();const {error}=await client.auth.signInWithPassword({email:$("loginEmail").value.trim(),password:$("loginPassword").value});if(error)throw error;await refreshAuthUI();toast("Signed in successfully");}
+ try{const client=await getSupabase();const {data,error}=await client.auth.signInWithPassword({email:$("loginEmail").value.trim(),password:$("loginPassword").value});if(error)throw error;if(selectedRole==="seller"){const {data:application,error:appError}=await client.from("seller_applications").select("status").eq("user_id",data.user.id).maybeSingle();if(appError)throw appError;if(application?.status!=="approved"){await refreshAuthUI();$("loginError").textContent=application?.status==="pending"?"Seller application is pending admin approval.":"No approved seller account found. Apply for seller access first.";return;}location.assign("/seller-dashboard");return;}location.assign("/customer-dashboard");}
  catch(error){$("loginError").textContent=error?.message||"Sign in is temporarily unavailable. Check your connection and try again.";}
 });
 $("signupBtn").onclick=async()=>{
