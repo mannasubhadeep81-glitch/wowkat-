@@ -11,6 +11,8 @@ Responsive, mobile-first shopping storefront with Supabase-backed customer, sell
 - Secure checkout RPC with server-side stock checks and order creation.
 - Seller application, admin approval, seller product submission and product moderation.
 - Seller order status updates, return visibility, wallet balance and withdrawal requests.
+- Customer order history with order/payment status and return requests for delivered items.
+- Admin order controls for constrained cancellation and marking shipped orders delivered.
 - Admin queues for seller applications, products, returns and withdrawals.
 
 ## Run locally
@@ -34,8 +36,8 @@ npm run build
 ## Remaining before public launch
 - Payment gateway is not integrated. Checkout creates an order with payment pending; no payment is collected.
 - Admin "Mark paid" is a manual status action only. It does not transfer money.
-- Customer order history, customer return-request UI, shipment tracking and support workflows still need completion.
-- Admin order-management actions and a full refund/restock process are not implemented.
+- Shipment tracking and customer support workflows still need completion.
+- Return approval does not trigger an actual refund or inventory restock; those require a verified payment and inventory workflow.
 - Mobile browser and Android device end-to-end tests are still required.
 - Verify Supabase RLS, payout-data access and all privileged RPC functions before production.
 - Configure production domain, email templates, delivery rules, support contact and operational policies.
