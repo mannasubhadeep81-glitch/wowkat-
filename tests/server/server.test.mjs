@@ -58,6 +58,6 @@ test("WOWKAT HTTP server rejects unsupported methods", async () => {
 });
 
 test("WOWKAT HTTP server blocks encoded path traversal", async () => {
-  const response = await fetch(baseUrl + "/%2e%2e/package.json");
+  const response = await fetch(baseUrl + "/%2e%2e%2fpackage.json");
   assert.ok([403, 404].includes(response.status));
 });
