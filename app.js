@@ -100,3 +100,32 @@ console.info("WOWKAT storefront ready — database catalogue loads when availabl
 
 const sellerBtn=$("applySellerBtn"),sellerForm=$("sellerApplicationForm");
 if(sellerBtn&&sellerForm){sellerBtn.onclick=()=>sellerForm.classList.toggle("hidden");sellerForm.addEventListener("submit",async event=>{event.preventDefault();const button=sellerForm.querySelector("button[type=submit]");button.disabled=true;const message=$("sellerApplyMessage");message.textContent="Submitting application…";try{const client=await getSupabase();const {data,error}=await client.rpc("wowkat_request_seller",{p_business_name:$("sellerBusiness").value.trim(),p_contact_phone:$("sellerPhone").value.trim(),p_address:$("sellerAddress").value.trim(),p_tax_id:$("sellerTax").value.trim()||null});if(error)throw error;message.textContent="Application submitted. Status: pending admin approval.";sellerForm.classList.add("hidden");sellerBtn.classList.add("hidden");$("authMessage").textContent="Seller application: pending";}catch(error){message.textContent=error?.message||"Could not submit application.";button.disabled=false;}});}
+
+function safeText(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
+async function loadDashboard(){
+ const client=await getSupabase();const {data:{user}}=await client.auth.getUser();const root=$("dashboard");if(!root)return;
+ if(!user){root.classList.add("hidden");return;}
+ const isAdmin=user.app_metadata?.role==="admin";
+ const {data:application}=await client.from("seller_applications").select("status,business_name").eq("user_id",user.id).maybeSingle();
+ const sellerApproved=application?.status==="approved";
+ $("dashboardBtn")?.classList.toggle("hidden",!isAdmin&&!sellerApproved);root.classList.add("hidden");
+ if(!isAdmin&&!sellerApproved)return;
+ root.classList.remove("hidden");$("dashboardTitle").textContent=isAdmin?"Admin dashboard":"Seller dashboard";
+ $("sellerPanel").classList.toggle("hidden",!sellerApproved||isAdmin);$("adminPanel").classList.toggle("hidden",!isAdmin);
+ if(sellerApproved&&!isAdmin)await loadSellerProducts(client,user.id);if(isAdmin)await loadAdminQueues(client);
+}
+async function loadSellerProducts(client,userId){
+ const {data,error}=await client.from("products").select("id,name,price,stock,status,created_at").eq("seller_id",userId).order("created_at",{ascending:false});
+ const list=$("sellerProducts");if(!list)return;if(error){list.textContent="Could not load products: "+error.message;return;}
+ list.innerHTML=(data||[]).length?(data||[]).map(p=>'<div class="dash-item"><div><b>'+safeText(p.name)+'</b><small>₹'+Number(p.price).toLocaleString("en-IN")+' · Stock '+p.stock+' · '+safeText(p.status)+'</small></div></div>').join(""):'<p class="dash-muted">No products yet. Add your first product above.</p>';
+}
+async function loadAdminQueues(client){
+ const [s,p]=await Promise.all([client.from("seller_applications").select("id,business_name,contact_phone,address,created_at").eq("status","pending").order("created_at",{ascending:true}),client.from("products").select("id,name,price,stock,category").eq("status","pending").order("created_at",{ascending:true})]);
+ const sellers=$("adminSellers"),productsBox=$("adminProducts");
+ if(sellers)sellers.innerHTML=s.error?'<p class="dash-error">'+safeText(s.error.message)+'</p>':(s.data||[]).length?s.data.map(x=>'<article class="dash-item"><div><b>'+safeText(x.business_name)+'</b><small>'+safeText(x.contact_phone)+' · '+safeText(x.address)+'</small></div><div class="dash-actions"><button data-seller-review="'+x.id+'" data-decision="approved">Approve</button><button data-seller-review="'+x.id+'" data-decision="rejected">Reject</button></div></article>').join(""):'<p class="dash-muted">No pending seller applications.</p>';
+ if(productsBox)productsBox.innerHTML=p.error?'<p class="dash-error">'+safeText(p.error.message)+'</p>':(p.data||[]).length?p.data.map(x=>'<article class="dash-item"><div><b>'+safeText(x.name)+'</b><small>'+safeText(x.category)+' · ₹'+Number(x.price).toLocaleString("en-IN")+' · Stock '+x.stock+'</small></div><div class="dash-actions"><button data-product-review="'+x.id+'" data-decision="active">Approve</button><button data-product-review="'+x.id+'" data-decision="rejected">Reject</button></div></article>').join(""):'<p class="dash-muted">No pending products.</p>';
+ sellers?.querySelectorAll("[data-seller-review]").forEach(btn=>btn.onclick=async()=>{btn.disabled=true;try{const {error}=await client.rpc("wowkat_admin_review_seller",{p_application_id:btn.dataset.sellerReview,p_decision:btn.dataset.decision,p_note:null});if(error)throw error;toast("Seller application "+btn.dataset.decision);await loadAdminQueues(client);}catch(e){toast(e.message||"Review failed");btn.disabled=false;}});
+ productsBox?.querySelectorAll("[data-product-review]").forEach(btn=>btn.onclick=async()=>{btn.disabled=true;try{const {error}=await client.rpc("wowkat_admin_review_product",{p_product_id:btn.dataset.productReview,p_decision:btn.dataset.decision});if(error)throw error;toast("Product "+btn.dataset.decision);await loadAdminQueues(client);}catch(e){toast(e.message||"Review failed");btn.disabled=false;}});
+}
+$("dashboardBtn")?.addEventListener("click",async()=>{await loadDashboard();$("dashboard")?.classList.remove("hidden");$("dashboard")?.scrollIntoView({behavior:"smooth"});});
+$("productForm")?.addEventListener("submit",async event=>{event.preventDefault();const button=$("productForm").querySelector('button[type="submit"]');button.disabled=true;$("productMessage").textContent="Saving product…";try{const client=await getSupabase();const {data:{user}}=await client.auth.getUser();if(!user)throw new Error("Please sign in again.");const {error}=await client.from("products").insert({seller_id:user.id,name:$("productName").value.trim(),description:$("productDescription").value.trim(),category:$("productCategory").value,price:Number($("productPrice").value),stock:Number($("productStock").value),status:"pending"});if(error)throw error;$("productForm").reset();$("productMessage").textContent="Product submitted for admin approval.";await loadSellerProducts(client,user.id);}catch(e){$("productMessage").textContent=e.message||"Could not save product.";}finally{button.disabled=false;}});
