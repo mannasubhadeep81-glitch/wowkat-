@@ -6,3 +6,5 @@
 .wallet-balance{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 18px}.wallet-balance>div{background:#f5f7fa;border:1px solid #e6eaf0;border-radius:10px;padding:14px}.wallet-balance small,.wallet-balance b{display:block}.wallet-balance small{font-size:12px;color:#687386}.wallet-balance b{font-size:22px;margin-top:6px}@media(max-width:420px){.wallet-balance{grid-template-columns:1fr}}
 
 .product-art img{width:100%;height:100%;object-fit:contain;padding:10px;display:block}
+
+.customer-order{align-items:flex-start}.customer-order-items{display:grid;gap:9px;margin-top:12px}.customer-order-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;background:#f7f8fb;border-radius:8px;font-size:13px}.customer-order-item small{margin:0}@media(max-width:600px){.customer-order-item{align-items:flex-start;flex-direction:column;width:100%}}
