@@ -111,12 +111,16 @@ async function loadDashboard(){
  const {data:application}=await client.from("seller_applications").select("status,business_name").eq("user_id",user.id).maybeSingle();
  const sellerApproved=application?.status==="approved";
  $("dashboardBtn")?.classList.remove("hidden");
- root.classList.add("hidden");
- $("dashboardTitle").textContent=isAdmin?"Admin dashboard":sellerApproved?"Seller dashboard":"My WOWKAT account";
- $("customerPanel")?.classList.remove("hidden");
- $("sellerPanel").classList.toggle("hidden",!sellerApproved||isAdmin);$("adminPanel").classList.toggle("hidden",!isAdmin);
- await loadCustomerOrders(client,user.id);
- if(sellerApproved&&!isAdmin){await loadSellerProducts(client,user.id);await loadSellerOperations(client,user.id);}
+ const path=location.pathname.replace(/\\/+$/,"")||"/";
+ const wantsSeller=path==="/seller-dashboard";
+ const wantsCustomer=path==="/customer-dashboard";
+ root.classList.toggle("hidden",!wantsSeller&&!wantsCustomer);
+ if(wantsSeller&&!sellerApproved&&!isAdmin){location.replace("/customer-dashboard");return;}
+ $("dashboardTitle").textContent=isAdmin?"Admin dashboard":wantsSeller?"Seller dashboard":"Customer dashboard";
+ $("customerPanel")?.classList.toggle("hidden",wantsSeller&&!isAdmin);
+ $("sellerPanel").classList.toggle("hidden",!wantsSeller||!sellerApproved||isAdmin);$("adminPanel").classList.toggle("hidden",!isAdmin);
+ if(!wantsSeller||isAdmin) await loadCustomerOrders(client,user.id);
+ if(wantsSeller&&sellerApproved&&!isAdmin){await loadSellerProducts(client,user.id);await loadSellerOperations(client,user.id);}
  if(isAdmin){await loadAdminQueues(client);await loadAdminOperations(client);}
 }
 async function loadCustomerOrders(client,userId){
