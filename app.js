@@ -106,15 +106,42 @@ function safeText(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"
 function safeImageUrl(value){try{const url=new URL(String(value||""),location.href);return url.protocol==="https:"||url.protocol==="http:"?safeText(url.href):"";}catch{return "";}}
 async function loadDashboard(){
  const client=await getSupabase();const {data:{user}}=await client.auth.getUser();const root=$("dashboard");if(!root)return;
- if(!user){root.classList.add("hidden");return;}
+ if(!user){root.classList.add("hidden");$("dashboardBtn")?.classList.add("hidden");return;}
  const isAdmin=user.app_metadata?.role==="admin";
  const {data:application}=await client.from("seller_applications").select("status,business_name").eq("user_id",user.id).maybeSingle();
  const sellerApproved=application?.status==="approved";
- $("dashboardBtn")?.classList.toggle("hidden",!isAdmin&&!sellerApproved);root.classList.add("hidden");
- if(!isAdmin&&!sellerApproved)return;
- root.classList.remove("hidden");$("dashboardTitle").textContent=isAdmin?"Admin dashboard":"Seller dashboard";
+ $("dashboardBtn")?.classList.remove("hidden");
+ root.classList.add("hidden");
+ $("dashboardTitle").textContent=isAdmin?"Admin dashboard":sellerApproved?"Seller dashboard":"My WOWKAT account";
+ $("customerPanel")?.classList.remove("hidden");
  $("sellerPanel").classList.toggle("hidden",!sellerApproved||isAdmin);$("adminPanel").classList.toggle("hidden",!isAdmin);
- if(sellerApproved&&!isAdmin){await loadSellerProducts(client,user.id);await loadSellerOperations(client,user.id);}if(isAdmin){await loadAdminQueues(client);await loadAdminOperations(client);}
+ await loadCustomerOrders(client,user.id);
+ if(sellerApproved&&!isAdmin){await loadSellerProducts(client,user.id);await loadSellerOperations(client,user.id);}
+ if(isAdmin){await loadAdminQueues(client);await loadAdminOperations(client);}
+}
+async function loadCustomerOrders(client,userId){
+ const box=$("customerOrders");if(!box)return;
+ const [orders,returns]=await Promise.all([
+  client.from("orders").select("id,status,payment_status,total,created_at,order_items(id,product_name,quantity,unit_price)").eq("customer_id",userId).order("created_at",{ascending:false}).limit(50),
+  client.from("returns").select("id,order_item_id,status,reason").eq("customer_id",userId)
+ ]);
+ if(orders.error){box.innerHTML='<p class="dash-error">'+safeText(orders.error.message)+'</p>';return;}
+ if(returns.error){box.innerHTML='<p class="dash-error">'+safeText(returns.error.message)+'</p>';return;}
+ const returnByItem=new Map((returns.data||[]).map(r=>[r.order_item_id,r]));
+ const rows=orders.data||[];
+ box.innerHTML=rows.length?rows.map(o=>'<article class="dash-item customer-order"><div><b>Order '+safeText(o.id.slice(0,8))+' · '+safeText(o.status)+'</b><small>'+new Date(o.created_at).toLocaleDateString('en-IN')+' · Payment '+safeText(o.payment_status)+' · '+money(Number(o.total))+'</small><div class="customer-order-items">'+(o.order_items||[]).map(i=>{const r=returnByItem.get(i.id);const eligible=o.status==='delivered'&&!r;return '<div class="customer-order-item"><span>'+safeText(i.product_name)+' × '+i.quantity+' · '+money(Number(i.unit_price)*i.quantity)+'</span>'+(r?'<small>Return: '+safeText(r.status)+'</small>':eligible?'<button class="dash-primary" data-return-item="'+safeText(i.id)+'" data-order-id="'+safeText(o.id)+'">Request return</button>':'')+'</div>';}).join("")+'</div></div></article>').join(""):'<p class="dash-muted">You have not placed an order yet.</p>';
+ box.querySelectorAll("[data-return-item]").forEach(btn=>btn.onclick=async()=>{
+  const reason=prompt("Please enter the reason for return (at least 5 characters):");
+  if(reason===null)return;
+  if(reason.trim().length<5){toast("Please enter a clearer return reason.");return;}
+  btn.disabled=true;
+  try{
+   const {error}=await client.from("returns").insert({order_id:btn.dataset.orderId,order_item_id:btn.dataset.returnItem,customer_id:userId,reason:reason.trim(),status:"requested"});
+   if(error)throw error;
+   toast("Return request submitted for review.");
+   await loadCustomerOrders(client,userId);
+  }catch(e){toast(e.message||"Return request failed.");btn.disabled=false;}
+ });
 }
 async function loadSellerProducts(client,userId){
  const {data,error}=await client.from("products").select("id,name,price,stock,status,created_at").eq("seller_id",userId).order("created_at",{ascending:false});
