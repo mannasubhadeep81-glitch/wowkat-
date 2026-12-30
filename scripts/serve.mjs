@@ -27,7 +27,7 @@ createServer(async (req, res) => {
   try {
     const url = new URL(req.url || "/", "http://localhost");
     let pathname = decodeURIComponent(url.pathname);
-    if (pathname === "/") pathname = "/index.html";
+    if (pathname === "/" || pathname === "/customer-dashboard" || pathname === "/seller-dashboard") pathname = "/index.html";
     const file = resolve(root, "." + pathname);
     if (file !== root && !file.startsWith(root + sep)) {
       res.writeHead(403).end("Forbidden");
