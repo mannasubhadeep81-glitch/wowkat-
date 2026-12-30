@@ -1,14 +1,17 @@
 # WOWKAT — Online Shopping
 
-A responsive, mobile-first shopping storefront prototype.
+Responsive, mobile-first shopping storefront with Supabase-backed customer, seller and admin workflows.
 
-## Available now
-- Responsive storefront for mobile and desktop
-- Demo product catalogue with category filters and search
-- Add-to-cart, quantity controls and browser localStorage persistence
-- Indian Rupee price display
-- Graceful recovery from malformed or outdated cart data
-- Dependency-free local HTTP server
+## Implemented
+- Responsive storefront with product search, category filters and product cards.
+- Supabase product catalogue for approved/active products; demo catalogue is shown when the database catalogue is unavailable.
+- Product images from HTTP(S) image URLs, with database text escaped before HTML rendering.
+- Cart quantity controls and browser localStorage persistence.
+- Customer email/password sign-up and sign-in through Supabase Auth.
+- Secure checkout RPC with server-side stock checks and order creation.
+- Seller application, admin approval, seller product submission and product moderation.
+- Seller order status updates, return visibility, wallet balance and withdrawal requests.
+- Admin queues for seller applications, products, returns and withdrawals.
 
 ## Run locally
 
@@ -18,21 +21,24 @@ Requires Node.js 20 or newer.
 npm start
 ```
 
-Open http://127.0.0.1:4173 in a browser. No npm install is required.
+Open http://127.0.0.1:4173 in a browser.
 
 Run checks:
 
 ```bash
 npm run check
 npm test
+npm run build
 ```
 
-## Production status — not yet connected
-
-This is still a storefront prototype. Product data is demo data. Customer authentication, production database, seller/admin workflows, inventory, shipping, order processing and payment collection are not connected. Checkout intentionally does not collect payment details.
-
-The uploaded backend archive contains reusable core utilities and architecture documentation, but its handler modules are empty and payment/order internals contain unimplemented stubs. Its Firestore architecture is not wired into this storefront; the earlier Supabase plan is also not connected. Do not treat either database or payment system as live.
+## Remaining before public launch
+- Payment gateway is not integrated. Checkout creates an order with payment pending; no payment is collected.
+- Admin "Mark paid" is a manual status action only. It does not transfer money.
+- Customer order history, customer return-request UI, shipment tracking and support workflows still need completion.
+- Admin order-management actions and a full refund/restock process are not implemented.
+- Mobile browser and Android device end-to-end tests are still required.
+- Verify Supabase RLS, payout-data access and all privileged RPC functions before production.
+- Configure production domain, email templates, delivery rules, support contact and operational policies.
 
 ## Security
-
-Never put database service-role keys, Firebase Admin credentials, Razorpay secrets or other private credentials in frontend code. Production payments must be verified server-side before an order is marked paid.
+Never put database service-role keys, Firebase Admin credentials, Razorpay secrets or other private credentials in frontend code. The browser uses only the Supabase publishable key. Production payments must be verified server-side before an order is marked paid.
