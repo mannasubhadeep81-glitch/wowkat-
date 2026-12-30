@@ -34,3 +34,15 @@ test('product image URLs are restricted to HTTP(S)', () => {
   assert.match(app, /url\.protocol===\"https:\"\|\|url\.protocol===\"http:\"/);
   assert.match(app, /safeImageUrl\(p\.image_url\)/);
 });
+
+test('customer account can load order history and request eligible returns', () => {
+  assert.match(app, /async function loadCustomerOrders\(client,userId\)/);
+  assert.match(app, /from\("orders"\).*eq\("customer_id",userId\)/);
+  assert.match(app, /from\("returns"\)\.insert/);
+  assert.match(app, /o\.status==='delivered'&&!r/);
+});
+test('admin order controls call the guarded database RPC', () => {
+  assert.match(app, /wowkat_admin_update_order/);
+  assert.match(app, /data-order-action="delivered"/);
+  assert.match(app, /data-order-action="cancelled"/);
+});
