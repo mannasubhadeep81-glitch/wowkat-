@@ -67,6 +67,7 @@ async function refreshAuthUI(){
  $("loginForm").classList.toggle("hidden",!!user);
  $("authTitle").textContent=user?"Signed in: "+user.email:"Welcome to WOWKAT";
  if(user){const {data:application}=await client.from("seller_applications").select("status").eq("user_id",user.id).maybeSingle();$("authMessage").classList.remove("hidden");$("authMessage").textContent=application?"Seller application: "+application.status:"Customer account is active.";const sellerBtn=$("applySellerBtn");if(sellerBtn)sellerBtn.classList.toggle("hidden",!!application);}else $("authMessage").classList.add("hidden");
+ await loadDashboard();
 }
 $("loginForm").addEventListener("submit",async event=>{
  event.preventDefault();$("loginError").textContent="Signing in…";
