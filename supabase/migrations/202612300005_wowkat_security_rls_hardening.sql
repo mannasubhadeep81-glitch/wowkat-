@@ -1,4 +1,17 @@
 -- Consolidate SELECT policies, fix seller order visibility, and enforce return/withdrawal integrity.
+-- Keep auth.jwt() as a scalar initplan for policy evaluation.
+drop policy if exists "seller or customer reads order items" on public.order_items;
+create policy "order items visible to participants" on public.order_items
+for select to authenticated
+using (
+  seller_id = (select auth.uid())
+  or exists (
+    select 1 from public.orders o
+    where o.id = order_items.order_id and o.customer_id = (select auth.uid())
+  )
+  or coalesce((select auth.jwt()) -> 'app_metadata' ->> 'role','') = 'admin'
+);
+
 -- Orders: customers, participating sellers and trusted admins only.
 drop policy if exists "customer reads own orders" on public.orders;
 drop policy if exists "admin reads all orders" on public.orders;
@@ -7,7 +20,7 @@ create policy "orders visible to participants" on public.orders
 for select to authenticated
 using (
   customer_id = (select auth.uid())
-  or coalesce((select auth.jwt()->'app_metadata'->>'role'),'') = 'admin'
+  or coalesce((select auth.jwt()) -> 'app_metadata' ->> 'role','') = 'admin'
   or exists (
     select 1 from public.order_items oi
     where oi.order_id = orders.id and oi.seller_id = (select auth.uid())
@@ -22,7 +35,7 @@ for select to anon, authenticated
 using (
   status = 'active'
   or seller_id = (select auth.uid())
-  or coalesce((select auth.jwt()->'app_metadata'->>'role'),'') = 'admin'
+  or coalesce((select auth.jwt()) -> 'app_metadata' ->> 'role','') = 'admin'
 );
 
 -- Returns: customer, seller of the returned item, or admin.
@@ -33,7 +46,7 @@ create policy "returns visible to participants" on public.returns
 for select to authenticated
 using (
   customer_id = (select auth.uid())
-  or coalesce((select auth.jwt()->'app_metadata'->>'role'),'') = 'admin'
+  or coalesce((select auth.jwt()) -> 'app_metadata' ->> 'role','') = 'admin'
   or exists (
     select 1 from public.order_items oi
     where oi.id = returns.order_item_id and oi.seller_id = (select auth.uid())
@@ -47,7 +60,7 @@ create policy "seller applications visible to applicant and admins" on public.se
 for select to authenticated
 using (
   user_id = (select auth.uid())
-  or coalesce((select auth.jwt()->'app_metadata'->>'role'),'') = 'admin'
+  or coalesce((select auth.jwt()) -> 'app_metadata' ->> 'role','') = 'admin'
 );
 
 -- Withdrawal requests: seller or trusted admin.
@@ -57,7 +70,7 @@ create policy "withdrawals visible to seller and admins" on public.withdrawal_re
 for select to authenticated
 using (
   seller_id = (select auth.uid())
-  or coalesce((select auth.jwt()->'app_metadata'->>'role'),'') = 'admin'
+  or coalesce((select auth.jwt()) -> 'app_metadata' ->> 'role','') = 'admin'
 );
 
 -- Direct inserts bypass the atomic wallet debit in wowkat_request_withdrawal.
