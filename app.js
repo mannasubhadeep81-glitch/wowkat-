@@ -113,7 +113,7 @@ async function loadDashboard(){
  if(!isAdmin&&!sellerApproved)return;
  root.classList.remove("hidden");$("dashboardTitle").textContent=isAdmin?"Admin dashboard":"Seller dashboard";
  $("sellerPanel").classList.toggle("hidden",!sellerApproved||isAdmin);$("adminPanel").classList.toggle("hidden",!isAdmin);
- if(sellerApproved&&!isAdmin)await loadSellerProducts(client,user.id);if(isAdmin)await loadAdminQueues(client);
+ if(sellerApproved&&!isAdmin){await loadSellerProducts(client,user.id);await loadSellerOperations(client,user.id);}if(isAdmin)await loadAdminQueues(client);
 }
 async function loadSellerProducts(client,userId){
  const {data,error}=await client.from("products").select("id,name,price,stock,status,created_at").eq("seller_id",userId).order("created_at",{ascending:false});
@@ -130,3 +130,30 @@ async function loadAdminQueues(client){
 }
 $("dashboardBtn")?.addEventListener("click",async()=>{await loadDashboard();$("dashboard")?.classList.remove("hidden");$("dashboard")?.scrollIntoView({behavior:"smooth"});});
 $("productForm")?.addEventListener("submit",async event=>{event.preventDefault();const button=$("productForm").querySelector('button[type="submit"]');button.disabled=true;$("productMessage").textContent="Saving product…";try{const client=await getSupabase();const {data:{user}}=await client.auth.getUser();if(!user)throw new Error("Please sign in again.");const {error}=await client.from("products").insert({seller_id:user.id,name:$("productName").value.trim(),description:$("productDescription").value.trim(),category:$("productCategory").value,price:Number($("productPrice").value),stock:Number($("productStock").value),status:"pending"});if(error)throw error;$("productForm").reset();$("productMessage").textContent="Product submitted for admin approval.";await loadSellerProducts(client,user.id);}catch(e){$("productMessage").textContent=e.message||"Could not save product.";}finally{button.disabled=false;}});
+
+async function loadSellerOperations(client,userId){
+ const ordersBox=$("sellerOrders"),returnsBox=$("sellerReturns"),walletBox=$("sellerWallet");
+ const [orders,returns,wallet,withdrawals]=await Promise.all([
+  client.from("orders").select("id,status,payment_status,total,created_at,order_items(id,product_name,quantity,unit_price)").order("created_at",{ascending:false}).limit(50),
+  client.from("returns").select("id,order_id,reason,status,created_at,order_item_id").order("created_at",{ascending:false}).limit(50),
+  client.from("seller_wallets").select("available_balance,pending_balance").eq("seller_id",userId).maybeSingle(),
+  client.from("withdrawal_requests").select("id,amount,status,payout_method,created_at").eq("seller_id",userId).order("created_at",{ascending:false}).limit(10)
+ ]);
+ if(ordersBox){
+  if(orders.error)ordersBox.textContent="Could not load orders: "+orders.error.message;
+  else{
+   const rows=(orders.data||[]).map(o=>({...o,order_items:(o.order_items||[]).filter(i=>i)})).filter(o=>o.order_items.length);
+   ordersBox.innerHTML=rows.length?rows.map(o=>{const next={placed:"confirmed",confirmed:"packed",packed:"shipped"}[o.status];return '<article class="dash-item"><div><b>Order '+safeText(o.id.slice(0,8))+' · '+safeText(o.status)+'</b><small>'+o.order_items.map(i=>safeText(i.product_name)+' × '+i.quantity).join(" · ")+'<br>Payment: '+safeText(o.payment_status)+' · Order total ₹'+Number(o.total).toLocaleString("en-IN")+'</small></div>'+(next?'<button class="dash-primary" data-order-next="'+o.id+'" data-next-status="'+next+'">Mark '+next+'</button>':'')+'</article>'}).join(""):'<p class="dash-muted">No seller orders yet.</p>';
+   ordersBox.querySelectorAll("[data-order-next]").forEach(btn=>btn.onclick=async()=>{btn.disabled=true;try{const {error}=await client.rpc("wowkat_seller_update_order",{p_order_id:btn.dataset.orderNext,p_status:btn.dataset.nextStatus});if(error)throw error;toast("Order marked "+btn.dataset.nextStatus);await loadSellerOperations(client,userId);}catch(e){toast(e.message||"Order update failed");btn.disabled=false;}});
+  }
+ }
+ if(returnsBox)returnsBox.innerHTML=returns.error?'<p class="dash-error">'+safeText(returns.error.message)+'</p>':(returns.data||[]).length?returns.data.map(r=>'<article class="dash-item"><div><b>Return '+safeText(r.id.slice(0,8))+' · '+safeText(r.status)+'</b><small>Order '+safeText(r.order_id.slice(0,8))+' · '+safeText(r.reason)+'</small></div></article>').join(""):'<p class="dash-muted">No return requests visible.</p>';
+ if(walletBox){
+  if(wallet.error)walletBox.textContent="Could not load wallet: "+wallet.error.message;
+  else walletBox.innerHTML='<div class="wallet-balance"><div><small>Available balance</small><b>₹'+Number(wallet.data?.available_balance||0).toLocaleString("en-IN")+'</b></div><div><small>Pending balance</small><b>₹'+Number(wallet.data?.pending_balance||0).toLocaleString("en-IN")+'</b></div></div>'+(withdrawals.error?'<p class="dash-error">'+safeText(withdrawals.error.message)+'</p>':(withdrawals.data||[]).map(w=>'<p class="dash-muted">Withdrawal ₹'+Number(w.amount).toLocaleString("en-IN")+' · '+safeText(w.status)+' · '+safeText(w.payout_method)+'</p>').join(""));
+ }
+}
+$("withdrawForm")?.addEventListener("submit",async event=>{
+ event.preventDefault();const button=$("withdrawForm").querySelector('button[type="submit"]');button.disabled=true;$("withdrawMessage").textContent="Submitting withdrawal request…";
+ try{const client=await getSupabase();const {data:{user}}=await client.auth.getUser();if(!user)throw new Error("Please sign in again.");const details=$("withdrawDetails").value.trim();const {error}=await client.from("withdrawal_requests").insert({seller_id:user.id,amount:Number($("withdrawAmount").value),payout_method:$("withdrawMethod").value,payout_details:{details},status:"pending"});if(error)throw error;$("withdrawForm").reset();$("withdrawMessage").textContent="Withdrawal request submitted for admin review.";await loadSellerOperations(client,user.id);}catch(e){$("withdrawMessage").textContent=e.message||"Withdrawal request failed.";}finally{button.disabled=false;}
+});
