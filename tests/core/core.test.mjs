@@ -24,3 +24,13 @@ test('storefront references local stylesheet and JavaScript', () => {
   assert.match(html, /href=\"styles\.css\"/);
   assert.match(html, /src=\"app\.js\"/);
 });
+
+test('database product text is escaped before storefront HTML rendering', () => {
+  assert.match(app, /safeText\(p\.name\)/);
+  assert.match(app, /safeText\(p\.category\)/);
+  assert.match(app, /function safeText\(value\)/);
+});
+test('product image URLs are restricted to HTTP(S)', () => {
+  assert.match(app, /url\.protocol===\"https:\"\|\|url\.protocol===\"http:\"/);
+  assert.match(app, /safeImageUrl\(p\.image_url\)/);
+});
