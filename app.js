@@ -111,7 +111,7 @@ async function loadDashboard(){
  const {data:application}=await client.from("seller_applications").select("status,business_name").eq("user_id",user.id).maybeSingle();
  const sellerApproved=application?.status==="approved";
  $("dashboardBtn")?.classList.remove("hidden");
- const path=location.pathname.replace(/\\/+$/,"")||"/";
+ const path=(location.pathname.endsWith("/")?location.pathname.slice(0,-1):location.pathname)||"/";
  const wantsSeller=path==="/seller-dashboard";
  const wantsCustomer=path==="/customer-dashboard";
  root.classList.toggle("hidden",!wantsSeller&&!wantsCustomer);
