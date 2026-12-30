@@ -5,6 +5,8 @@ import { readFile } from 'node:fs/promises';
 const app = await readFile(new URL('../../app.js', import.meta.url), 'utf8');
 const server = await readFile(new URL('../../scripts/serve.mjs', import.meta.url), 'utf8');
 const html = await readFile(new URL('../../index.html', import.meta.url), 'utf8');
+const adminOrderSql = await readFile(new URL('../../supabase/migrations/202612300007_wowkat_admin_order_controls.sql', import.meta.url), 'utf8');
+const returnGuardSql = await readFile(new URL('../../supabase/migrations/202612300008_wowkat_return_eligibility_guard.sql', import.meta.url), 'utf8');
 
 test('cart loader recovers from invalid localStorage JSON', () => {
   assert.match(app, /function loadCart\(\)\s*\{\s*try\s*\{/);
@@ -45,4 +47,15 @@ test('admin order controls call the guarded database RPC', () => {
   assert.match(app, /wowkat_admin_update_order/);
   assert.match(app, /data-order-action="delivered"/);
   assert.match(app, /data-order-action="cancelled"/);
+});
+
+test('admin order RPC enforces role and valid state transitions', () => {
+  assert.match(adminOrderSql, /app_metadata/);
+  assert.match(adminOrderSql, /p_status not in \('delivered','cancelled'\)/);
+  assert.match(adminOrderSql, /v_status<>'shipped'/);
+  assert.match(adminOrderSql, /v_status not in \('placed','confirmed'\)/);
+});
+test('return requests are restricted to delivered orders and cannot be duplicated', () => {
+  assert.match(returnGuardSql, /o\.status='delivered'/);
+  assert.match(returnGuardSql, /A return request already exists/);
 });
