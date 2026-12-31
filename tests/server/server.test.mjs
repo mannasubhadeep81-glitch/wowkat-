@@ -1,11 +1,12 @@
-import test from "node:test";
+import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 
 let child;
 let baseUrl;
-let server;
+
+after(() => child?.kill("SIGTERM"));
 
 async function freePort() {
   const probe = createServer();
@@ -26,7 +27,7 @@ async function waitForServer(url) {
   throw new Error("WOWKAT test server did not become ready");
 }
 
-test("WOWKAT HTTP server serves storefront and dashboard routes", async t => {
+test("WOWKAT HTTP server serves storefront and dashboard routes", async () => {
   const port = await freePort();
   baseUrl = `http://127.0.0.1:${port}`;
   child = spawn(process.execPath, ["scripts/serve.mjs"], {
@@ -34,13 +35,12 @@ test("WOWKAT HTTP server serves storefront and dashboard routes", async t => {
     env: { ...process.env, HOST: "127.0.0.1", PORT: String(port) },
     stdio: "ignore"
   });
-  t.after(() => child?.kill("SIGTERM"));
   await waitForServer(baseUrl);
 
   for (const route of ["/", "/customer-dashboard", "/seller-dashboard"]) {
     const response = await fetch(baseUrl + route);
     assert.equal(response.status, 200, route);
-    assert.match(response.headers.get("content-type") || "", /text\/html/);
+    assert.match(response.headers.get("content-type") || "", /text\\/html/);
     assert.match(await response.text(), /WOWKAT/);
   }
 });
@@ -48,7 +48,7 @@ test("WOWKAT HTTP server serves storefront and dashboard routes", async t => {
 test("WOWKAT HTTP server serves local assets with correct content types", async () => {
   const response = await fetch(baseUrl + "/styles.css");
   assert.equal(response.status, 200);
-  assert.match(response.headers.get("content-type") || "", /text\/css/);
+  assert.match(response.headers.get("content-type") || "", /text\\/css/);
 });
 
 test("WOWKAT HTTP server rejects unsupported methods", async () => {
