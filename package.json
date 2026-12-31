@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node scripts/serve.mjs",
     "check": "node --check app.js && node --check scripts/serve.mjs",
-    "test": "node --test tests/core/*.test.mjs",
+    "test": "node --test tests",
     "build": "node scripts/build.mjs",
     "android:sync": "npm run build && cap sync android"
   },
