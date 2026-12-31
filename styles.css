@@ -12,7 +12,7 @@
 /* Reliable tap targets for Android and mobile browsers */
 .add-button{position:relative;z-index:1;min-height:48px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;pointer-events:auto}
 
-/* Keep header actions easy to tap on small Android screens */
+/* Balanced tap targets for header actions on Android */
 .topbar{isolation:isolate}
-.topbar .header-action{position:relative;z-index:2;min-height:48px;min-width:48px;padding:10px 12px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;pointer-events:auto}
+.topbar .header-action{position:relative;z-index:2;min-height:40px;min-width:40px;padding:6px 8px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;pointer-events:auto}
 .topbar .brand{position:relative;z-index:1}
