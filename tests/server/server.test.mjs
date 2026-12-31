@@ -40,7 +40,7 @@ test("WOWKAT HTTP server serves storefront and dashboard routes", async () => {
   for (const route of ["/", "/customer-dashboard", "/seller-dashboard"]) {
     const response = await fetch(baseUrl + route);
     assert.equal(response.status, 200, route);
-    assert.match(response.headers.get("content-type") || "", /text\\/html/);
+    assert.ok((response.headers.get("content-type") || "").includes("text/html"));
     assert.match(await response.text(), /WOWKAT/);
   }
 });
@@ -48,7 +48,7 @@ test("WOWKAT HTTP server serves storefront and dashboard routes", async () => {
 test("WOWKAT HTTP server serves local assets with correct content types", async () => {
   const response = await fetch(baseUrl + "/styles.css");
   assert.equal(response.status, 200);
-  assert.match(response.headers.get("content-type") || "", /text\\/css/);
+  assert.ok((response.headers.get("content-type") || "").includes("text/css"));
 });
 
 test("WOWKAT HTTP server rejects unsupported methods", async () => {
