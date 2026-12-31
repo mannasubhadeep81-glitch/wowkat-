@@ -11,11 +11,12 @@ let products=[
 {id:8,name:"Portable Bluetooth Speaker",category:"Electronics",price:1299,emoji:"🔊",color:"#e9e5f3"}
 ];
 const $=id=>document.getElementById(id),money=n=>"₹"+n.toLocaleString("en-IN");
+let catalogLoaded=false;
 function loadCart(){
   try{
     const raw=JSON.parse(localStorage.getItem("wowkat-cart")||"[]");
     if(!Array.isArray(raw)) return [];
-    return raw.filter(x=>x&&typeof x.id==="string"&&products.some(p=>String(p.id)===x.id)&&Number.isSafeInteger(x.qty)&&x.qty>0)
+    return raw.filter(x=>x&&typeof x.id==="string"&&(!catalogLoaded||products.some(p=>String(p.id)===x.id))&&Number.isSafeInteger(x.qty)&&x.qty>0)
       .map(x=>({id:x.id,qty:Math.min(x.qty,99)}));
   }catch{return [];}
 }
@@ -94,9 +95,10 @@ $("cartBtn").onclick=()=>openDrawer("Your cart");$("closeDrawer").onclick=()=>$(
   const palette=["#e8e9f8","#e5eff0","#f5e9df","#e9e6df","#e2f0e8","#f5edda","#f4e4ed","#e9e5f3"];
   const icons={Electronics:"🎧",Fashion:"👟",Home:"🏠",Beauty:"🧴",General:"🛍️"};
   products=data.map((p,i)=>({id:p.id,name:p.name,description:p.description||"",category:p.category||"General",price:Number(p.price),stock:Number(p.stock),image_url:p.image_url||"",emoji:icons[p.category]||"🛍️",color:palette[i%palette.length]}));
-  cart=loadCart();save();renderCategories();renderProducts();
  }
-}catch(error){console.info("WOWKAT is showing demo catalogue until the live product database is available.");}})();
+ catalogLoaded=true;
+ cart=loadCart();save();renderCategories();renderProducts();
+}catch(error){catalogLoaded=true;cart=loadCart();save();console.info("WOWKAT is showing demo catalogue until the live product database is available.");}})();
 console.info("WOWKAT storefront ready — database catalogue loads when available");
 
 const sellerBtn=$("applySellerBtn"),sellerForm=$("sellerApplicationForm");
