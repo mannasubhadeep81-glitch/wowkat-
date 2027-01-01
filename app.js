@@ -94,7 +94,7 @@ $("loginForm").addEventListener("submit",async event=>{
 });
 $("verifyOtpBtn").onclick=async()=>{
  const token=$("otpCode").value.trim();
- if(!otpEmail||!/^\\d{6}$/.test(token)){$("loginError").textContent="Enter the 6-digit code from your email.";return;}
+ if(!otpEmail||!/^\d{6}$/.test(token)){$("loginError").textContent="Enter the 6-digit code from your email.";return;}
  $("verifyOtpBtn").disabled=true;$("loginError").textContent="Verifying code…";
  try{
   const client=await getSupabase();
