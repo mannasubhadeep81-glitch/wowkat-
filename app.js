@@ -71,18 +71,50 @@ async function refreshAuthUI(){
  if(user){const {data:application}=await client.from("seller_applications").select("status").eq("user_id",user.id).maybeSingle();$("authMessage").classList.remove("hidden");$("authMessage").textContent=application?"Seller application: "+application.status:"Customer account is active.";const sellerBtn=$("applySellerBtn");if(sellerBtn)sellerBtn.classList.toggle("hidden",!!application&&application.status!=="rejected");}else $("authMessage").classList.add("hidden");
  await loadDashboard();
 }
+let otpEmail="";
 $("loginForm").addEventListener("submit",async event=>{
- event.preventDefault();$("loginError").textContent="Signing in…";
- try{const client=await getSupabase();const {data,error}=await client.auth.signInWithPassword({email:$("loginEmail").value.trim(),password:$("loginPassword").value});if(error)throw error;if(selectedRole==="seller"){const {data:application,error:appError}=await client.from("seller_applications").select("status").eq("user_id",data.user.id).maybeSingle();if(appError)throw appError;if(application?.status!=="approved"){await refreshAuthUI();$("loginError").textContent=application?.status==="pending"?"Seller application is pending admin approval.":"No approved seller account found. Apply for seller access first.";return;}location.assign("/seller-dashboard");return;}location.assign("/customer-dashboard");}
- catch(error){$("loginError").textContent=error?.message||"Sign in is temporarily unavailable. Check your connection and try again.";}
+ event.preventDefault();
+ const email=$("loginEmail").value.trim().toLowerCase();
+ if(!email){$("loginError").textContent="Enter your email address.";return;}
+ $("loginError").textContent="Sending one-time code…";
+ $("sendOtpBtn").disabled=true;
+ try{
+  const client=await getSupabase();
+  const {error}=await client.auth.signInWithOtp({email,options:{shouldCreateUser:selectedRole!=="seller",data:{role:"customer"}}});
+  if(error)throw error;
+  otpEmail=email;
+  $("otpEmailLabel").textContent="Code sent to "+email;
+  $("otpGroup").classList.remove("hidden");
+  $("verifyOtpBtn").classList.remove("hidden");
+  $("loginError").textContent="Check your email for the 6-digit code. It may take a minute.";
+  $("otpCode").focus();
+ }catch(error){
+  $("loginError").textContent=error?.message||"Could not send code. Wait before trying again.";
+ }finally{$("sendOtpBtn").disabled=false;}
 });
-$("signupBtn").onclick=async()=>{
- const email=$("loginEmail").value.trim(),password=$("loginPassword").value;
- if(!email||password.length<8){$("loginError").textContent="Enter email and password (minimum 8 characters).";return;}
- $("loginError").textContent="Creating account…";
- try{const client=await getSupabase();const {data,error}=await client.auth.signUp({email,password,options:{data:{role:"customer"}}});if(error)throw error;$("loginError").textContent=data.session?"Account created.":"Check email to confirm account.";if(data.session){await refreshAuthUI();if(selectedRole==="seller")$("applySellerBtn")?.click();}}
- catch(error){$("loginError").textContent=error?.message||"Account creation is temporarily unavailable. Try again later.";}
+$("verifyOtpBtn").onclick=async()=>{
+ const token=$("otpCode").value.trim();
+ if(!otpEmail||!/^\\d{6}$/.test(token)){$("loginError").textContent="Enter the 6-digit code from your email.";return;}
+ $("verifyOtpBtn").disabled=true;$("loginError").textContent="Verifying code…";
+ try{
+  const client=await getSupabase();
+  const {data,error}=await client.auth.verifyOtp({email:otpEmail,token,type:"email"});
+  if(error)throw error;
+  if(selectedRole==="seller"){
+   const {data:application,error:appError}=await client.from("seller_applications").select("status").eq("user_id",data.user.id).maybeSingle();
+   if(appError)throw appError;
+   if(application?.status!=="approved"){
+    await refreshAuthUI();
+    $("loginError").textContent=application?.status==="pending"?"Seller application is pending admin approval.":"No approved seller account found. Apply for seller access first.";
+    return;
+   }
+   location.assign("/seller-dashboard");return;
+  }
+  location.assign("/customer-dashboard");
+ }catch(error){$("loginError").textContent=error?.message||"Invalid or expired code. Request a new code.";}
+ finally{$("verifyOtpBtn").disabled=false;}
 };
+$("signupBtn").onclick=()=>{$("loginForm").requestSubmit();};
 $("authLogout").onclick=async()=>{try{const client=await getSupabase();await client.auth.signOut();await refreshAuthUI();}catch(error){$("authMessage").textContent="Account service unavailable. Please try again when connected.";$("authMessage").classList.remove("hidden");}};
 (async()=>{try{const client=await getSupabase();client.auth.onAuthStateChange(()=>refreshAuthUI());await refreshAuthUI();}catch(error){$("authMessage").textContent="Account service unavailable. Shopping demo is still available.";$("authMessage").classList.remove("hidden");}})();
 function toast(msg){$("toast").textContent=msg;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2200)}
